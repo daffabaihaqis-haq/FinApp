@@ -1,0 +1,5 @@
+{
+  "name": "Finapp",
+  "description": "A personal finance dashboard to track net worth, manage expenses, and project financial growth.",
+  "requestFramePermissions": []
+}
