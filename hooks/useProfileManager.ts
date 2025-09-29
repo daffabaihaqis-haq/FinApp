@@ -1,94 +1,144 @@
-import { useState, useCallback } from 'react';
-import { FinancialProfile, Cash, IncomeSource, ProjectedExpense, DebtItem, InvestmentItem, PhysicalAsset, Settings, ActualExpense } from '../types';
+import { useState, useCallback, useEffect, useMemo } from 'react';
+import { FinancialProfile, StoredProfile, Cash, IncomeSource, ProjectedExpense, DebtItem, InvestmentItem, PhysicalAsset, Settings, ActualExpense } from '../types';
 import { SAMPLE_DATA } from '../services/sampleData';
 import * as financialModel from '../services/financialModel';
 
-type ProfileUpdater<T> = (id: string, item: T) => void;
-type ProfileDeleter = (id: string) => void;
-type ProfileCreator<T> = (item: Omit<T, 'id'>) => void;
+const PROFILES_KEY = 'finapp_profiles';
+const ACTIVE_PROFILE_ID_KEY = 'finapp_active_profile_id';
 
 export const useProfileManager = () => {
-    const [profile, setProfile] = useState<FinancialProfile | null>(() => {
-        const loadedProfile = financialModel.checkAndCloseDebts(SAMPLE_DATA);
-        return loadedProfile;
-    });
+    const [profiles, setProfiles] = useState<StoredProfile[]>([]);
+    const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+
+    useEffect(() => {
+        let loadedProfiles: StoredProfile[] = [];
+        try {
+            const storedProfilesJSON = localStorage.getItem(PROFILES_KEY);
+            if (storedProfilesJSON) {
+                loadedProfiles = JSON.parse(storedProfilesJSON);
+            }
+        } catch (error) {
+            console.error("Failed to parse profiles from localStorage", error);
+        }
+
+        if (loadedProfiles.length === 0) {
+            const defaultProfile: StoredProfile = {
+                id: crypto.randomUUID(),
+                name: "Sample Profile",
+                profile: financialModel.checkAndCloseDebts(SAMPLE_DATA)
+            };
+            loadedProfiles.push(defaultProfile);
+        }
+        setProfiles(loadedProfiles);
+
+        const storedActiveId = localStorage.getItem(ACTIVE_PROFILE_ID_KEY);
+        if (storedActiveId && loadedProfiles.some(p => p.id === storedActiveId)) {
+            setActiveProfileId(storedActiveId);
+        } else if (loadedProfiles.length > 0) {
+            setActiveProfileId(loadedProfiles[0].id);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (profiles.length > 0) {
+            localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+        }
+        if (activeProfileId) {
+            localStorage.setItem(ACTIVE_PROFILE_ID_KEY, activeProfileId);
+        }
+    }, [profiles, activeProfileId]);
+
+    const activeProfile = useMemo(() => {
+        return profiles.find(p => p.id === activeProfileId) || null;
+    }, [profiles, activeProfileId]);
+
+    const setProfile = useCallback((updater: (profile: FinancialProfile) => FinancialProfile) => {
+        if (!activeProfileId) return;
+        setProfiles(prev => prev.map(p => 
+            p.id === activeProfileId 
+                ? { ...p, profile: updater(p.profile) } 
+                : p
+        ));
+    }, [activeProfileId]);
+    
+    const updateProfileData = useCallback((newProfileData: FinancialProfile) => {
+         if (!activeProfileId) return;
+         setProfiles(prev => prev.map(p => 
+            p.id === activeProfileId
+                ? { ...p, profile: newProfileData }
+                : p
+         ));
+    }, [activeProfileId]);
 
     const updateCash = useCallback((on_hand: number) => {
-        setProfile(prev => prev ? { ...prev, cash: { on_hand } } : null);
-    }, []);
-    
-    // Generic list item saver
+        setProfile(profile => ({ ...profile, cash: { on_hand } }));
+    }, [setProfile]);
+
     const saveListItem = useCallback(<T extends {id: string}>(
         listKey: 'income' | 'expenses' | 'debt' | 'investments' | 'physical_assets', 
         item: T
     ) => {
-        setProfile(prev => {
-            if (!prev) return null;
-
+        setProfile(profile => {
             let newList;
             if (listKey === 'physical_assets') {
-                const list = prev.physical_assets;
+                const list = profile.physical_assets;
                 const index = list.findIndex(i => i.id === item.id);
                  if (index > -1) {
                     newList = [...list];
-                    // FIX: Use `as unknown as Type` for safer casting from a generic type.
                     newList[index] = item as unknown as PhysicalAsset;
                 } else {
-                    // FIX: Use `as unknown as Type` for safer casting from a generic type.
                     newList = [...list, item as unknown as PhysicalAsset];
                 }
-                return { ...prev, physical_assets: newList };
+                return { ...profile, physical_assets: newList };
             } else {
-                 const listContainer = prev[listKey] as { items?: any[], monthly_sources?: any[], projected_monthly?: any[] };
+                 const listContainer = profile[listKey] as { items?: any[], monthly_sources?: any[], projected_monthly?: any[] };
                  const items = listContainer.items || listContainer.monthly_sources || listContainer.projected_monthly;
                  const index = items.findIndex((i: any) => i.id === item.id);
 
+                 let newItems;
                  if (index > -1) {
-                    const newItems = [...items];
+                    newItems = [...items];
                     newItems[index] = item;
-                    newList = { ...listContainer, [listContainer.items ? 'items' : (listContainer.monthly_sources ? 'monthly_sources' : 'projected_monthly')]: newItems };
                 } else {
-                    const newItems = [...items, item];
-                     newList = { ...listContainer, [listContainer.items ? 'items' : (listContainer.monthly_sources ? 'monthly_sources' : 'projected_monthly')]: newItems };
+                    newItems = [...items, item];
                 }
-                return { ...prev, [listKey]: newList };
+                 const keyToUpdate = listContainer.items ? 'items' : (listContainer.monthly_sources ? 'monthly_sources' : 'projected_monthly');
+                 newList = { ...listContainer, [keyToUpdate]: newItems };
+                 return { ...profile, [listKey]: newList };
             }
         });
-    }, []);
+    }, [setProfile]);
 
-    // Generic list item deleter
     const deleteListItem = useCallback((
         listKey: 'income' | 'expenses' | 'debt' | 'investments' | 'physical_assets', 
         id: string
     ) => {
-         setProfile(prev => {
-            if (!prev) return null;
-
+         setProfile(profile => {
             let newList;
              if (listKey === 'physical_assets') {
-                const list = prev.physical_assets;
+                const list = profile.physical_assets;
                 newList = list.filter(i => i.id !== id);
-                return { ...prev, physical_assets: newList };
+                return { ...profile, physical_assets: newList };
             } else {
-                const listContainer = prev[listKey] as { items?: any[], monthly_sources?: any[], projected_monthly?: any[] };
+                const listContainer = profile[listKey] as { items?: any[], monthly_sources?: any[], projected_monthly?: any[] };
                 const items = listContainer.items || listContainer.monthly_sources || listContainer.projected_monthly;
                 const newItems = items.filter((i: any) => i.id !== id);
                 
-                newList = { ...listContainer, [listContainer.items ? 'items' : (listContainer.monthly_sources ? 'monthly_sources' : 'projected_monthly')]: newItems };
+                const keyToUpdate = listContainer.items ? 'items' : (listContainer.monthly_sources ? 'monthly_sources' : 'projected_monthly');
+                newList = { ...listContainer, [keyToUpdate]: newItems };
                 
-                return { ...prev, [listKey]: newList };
+                return { ...profile, [listKey]: newList };
             }
         });
-    }, []);
+    }, [setProfile]);
     
     const saveSettings = useCallback((settings: Settings) => {
-        setProfile(prev => (prev ? { ...prev, settings } : null));
-    }, []);
+        setProfile(profile => ({ ...profile, settings }));
+    }, [setProfile]);
 
     const saveActualExpense = useCallback((month: string, expense: ActualExpense) => {
-        setProfile(prev => {
-            if (!prev) return null;
-            const newProfile = { ...prev };
+        setProfile(profile => {
+            const newProfile = { ...profile };
             const monthData = newProfile.monthly_data[month] || { actual_expenses: [], paid_statuses: {}, is_closed: false };
             const expenses = [...monthData.actual_expenses];
             const index = expenses.findIndex(e => e.id === expense.id);
@@ -106,14 +156,13 @@ export const useProfileManager = () => {
             
             return newProfile;
         });
-    }, []);
+    }, [setProfile]);
 
     const deleteActualExpense = useCallback((month: string, expenseId: string) => {
-        setProfile(prev => {
-            if (!prev) return null;
-            const newProfile = { ...prev };
+        setProfile(profile => {
+            const newProfile = { ...profile };
             const monthData = newProfile.monthly_data[month];
-            if (!monthData) return prev;
+            if (!monthData) return profile;
 
             const expenses = monthData.actual_expenses.filter(e => e.id !== expenseId);
             
@@ -124,12 +173,72 @@ export const useProfileManager = () => {
 
             return newProfile;
         });
+    }, [setProfile]);
+
+    // --- New Profile Management Functions ---
+    const switchProfile = useCallback((id: string) => {
+        if (profiles.some(p => p.id === id)) {
+            setActiveProfileId(id);
+        }
+    }, [profiles]);
+
+    const createNewProfile = useCallback((name: string) => {
+        const newProfileData: FinancialProfile = JSON.parse(JSON.stringify(SAMPLE_DATA));
+        newProfileData.monthly_data = {}; // Start with clean monthly data
+
+        const newProfile: StoredProfile = {
+            id: crypto.randomUUID(),
+            name,
+            profile: financialModel.checkAndCloseDebts(newProfileData)
+        };
+        setProfiles(prev => [...prev, newProfile]);
+        setActiveProfileId(newProfile.id);
     }, []);
 
+    const deleteProfile = useCallback((id: string) => {
+        const remainingProfiles = profiles.filter(p => p.id !== id);
+        if (remainingProfiles.length === 0) {
+            alert("Cannot delete the last profile.");
+            return;
+        }
+        
+        setProfiles(remainingProfiles);
+        if (activeProfileId === id) {
+            setActiveProfileId(remainingProfiles[0].id);
+        }
+    }, [profiles, activeProfileId]);
+
+    const loadProfileFromFile = useCallback(async (jsonContent: string, fileName: string): Promise<{ success: boolean; error?: string }> => {
+        try {
+            const loadedProfileData: FinancialProfile = JSON.parse(jsonContent);
+            if (!loadedProfileData.cash || !loadedProfileData.settings) {
+                throw new Error("Invalid profile file format.");
+            }
+            
+            const profileName = fileName.replace(/\.json$/i, '');
+            const newProfile: StoredProfile = {
+                id: crypto.randomUUID(),
+                name: profileName,
+                profile: financialModel.checkAndCloseDebts(loadedProfileData)
+            };
+            setProfiles(prev => [...prev, newProfile]);
+            setActiveProfileId(newProfile.id);
+            return { success: true };
+        } catch (error) {
+            console.error("Failed to load profile from file:", error);
+            return { success: false, error: (error as Error).message };
+        }
+    }, []);
 
     return { 
-        profile, 
-        setProfile,
+        profile: activeProfile?.profile,
+        profileInfo: activeProfile,
+        profiles,
+        setProfile: updateProfileData,
+        switchProfile,
+        createNewProfile,
+        deleteProfile,
+        loadProfileFromFile,
         updateCash,
         saveIncomeSource: (item: IncomeSource) => saveListItem('income', item),
         deleteIncomeSource: (id: string) => deleteListItem('income', id),
@@ -138,7 +247,7 @@ export const useProfileManager = () => {
         saveDebtItem: (item: DebtItem) => saveListItem('debt', item),
         deleteDebtItem: (id: string) => deleteListItem('debt', id),
         saveInvestmentItem: (item: InvestmentItem) => saveListItem('investments', item),
-        deleteInvestmentItem: (id: string) => deleteListItem('investments', id),
+        deleteInvestmentItem: (id: string) => deleteListItem('investments',id),
         savePhysicalAsset: (item: PhysicalAsset) => saveListItem('physical_assets', item),
         deletePhysicalAsset: (id:string) => deleteListItem('physical_assets', id),
         saveSettings,

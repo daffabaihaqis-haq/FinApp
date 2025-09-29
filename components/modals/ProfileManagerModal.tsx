@@ -1,0 +1,104 @@
+import React, { useState, useRef } from 'react';
+import { StoredProfile } from '../../types';
+import { useProfileManager } from '../../hooks/useProfileManager';
+import Modal from './Modal';
+import { Button, Input, FormField } from '../forms/FormComponents';
+
+type ProfileManager = Pick<ReturnType<typeof useProfileManager>, 'switchProfile' | 'createNewProfile' | 'deleteProfile' | 'loadProfileFromFile'>;
+
+interface ProfileManagerModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    profiles: StoredProfile[];
+    activeProfileId: string;
+    manager: ProfileManager;
+}
+
+const ProfileManagerModal: React.FC<ProfileManagerModalProps> = ({ isOpen, onClose, profiles, activeProfileId, manager }) => {
+    const [newProfileName, setNewProfileName] = useState('');
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleCreate = () => {
+        if (newProfileName.trim()) {
+            manager.createNewProfile(newProfileName.trim());
+            setNewProfileName('');
+        }
+    };
+
+    const handleDelete = (id: string, name: string) => {
+        if (window.confirm(`Are you sure you want to delete the profile "${name}"? This action cannot be undone.`)) {
+            manager.deleteProfile(id);
+        }
+    };
+    
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async (event) => {
+            const text = event.target?.result as string;
+            const result = await manager.loadProfileFromFile(text, file.name);
+            if (result.success) {
+                onClose();
+            } else {
+                alert(`Error loading file: ${result.error || 'Unknown error'}`);
+            }
+        };
+        reader.readAsText(file);
+        if(fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    };
+
+    return (
+        <Modal isOpen={isOpen} onClose={onClose} title="Manage Profiles">
+            <div className="flex flex-col md:flex-row gap-4 min-h-[40vh]">
+                <aside className="w-full md:w-1/3 border-r border-terminal-gray pr-4 space-y-4">
+                    <div>
+                        <h3 className="font-semibold text-terminal-light-gray mb-2 pb-1 border-b border-terminal-gray">CREATE NEW PROFILE</h3>
+                        <FormField label="NEW_PROFILE_NAME">
+                            <Input 
+                                value={newProfileName}
+                                onChange={(e) => setNewProfileName(e.target.value)}
+                                placeholder="e.g., Aggressive Growth"
+                            />
+                        </FormField>
+                        <Button onClick={handleCreate} disabled={!newProfileName.trim()} className="mt-2 w-full">CREATE</Button>
+                    </div>
+                     <div>
+                        <h3 className="font-semibold text-terminal-light-gray mb-2 pb-1 border-b border-terminal-gray">LOAD FROM FILE</h3>
+                        <input type="file" accept=".json" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
+                        <Button onClick={() => fileInputRef.current?.click()} className="w-full" variant="secondary">
+                            LOAD LEGACY .JSON FILE
+                        </Button>
+                    </div>
+                </aside>
+
+                <main className="w-full md:w-2/3">
+                    <h3 className="font-semibold text-terminal-light-gray mb-2 pb-1 border-b border-terminal-gray">EXISTING PROFILES</h3>
+                    <div className="space-y-2">
+                        {profiles.map(p => (
+                            <div key={p.id} className="p-2 border border-terminal-gray flex justify-between items-center">
+                                <div>
+                                    <p className="font-bold text-terminal-cyan">{p.name}</p>
+                                    {p.id === activeProfileId && <span className="text-xs text-terminal-green font-bold">[ACTIVE]</span>}
+                                </div>
+                                <div className="flex gap-2">
+                                    <Button onClick={() => manager.switchProfile(p.id)} disabled={p.id === activeProfileId} variant="secondary">
+                                        SWITCH TO
+                                    </Button>
+                                    <Button onClick={() => handleDelete(p.id, p.name)} variant="danger" disabled={profiles.length <= 1}>
+                                        DELETE
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </main>
+            </div>
+        </Modal>
+    );
+};
+
+export default ProfileManagerModal;

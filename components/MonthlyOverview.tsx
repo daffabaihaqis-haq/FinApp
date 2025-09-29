@@ -1,6 +1,6 @@
 import React from 'react';
 import Card from './Card';
-import PrivacyValue from './PrivacyValue';
+import { CurrencyDisplay } from './CurrencyDisplay';
 
 interface MonthlyOverviewProps {
     summary: {
@@ -11,43 +11,34 @@ interface MonthlyOverviewProps {
     isPrivacyActive: boolean;
 }
 
-const formatCurrency = (value: number) => {
-    return value.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
-};
-
 const MonthlyOverview: React.FC<MonthlyOverviewProps> = ({ summary, isPrivacyActive }) => {
     if (!summary) return null;
 
     const netFlowColor = summary.net_cash_flow >= 0 ? 'text-terminal-green' : 'text-terminal-red';
-    const netFlowSign = summary.net_cash_flow >= 0 ? '+' : '';
 
     return (
         <Card title="Cashflow">
-            <div className="flex flex-wrap justify-between items-center text-center">
-                <span className="text-terminal-light-gray">
-                    INCOME: <span className="font-bold text-terminal-green">
-                        <PrivacyValue isPrivacyActive={isPrivacyActive}>
-                            {formatCurrency(summary.total_income)}
-                        </PrivacyValue>
+            <div className="flex flex-wrap justify-between items-center">
+                <div className="flex items-center space-x-2">
+                    <span className="text-terminal-light-gray">INCOME:</span>
+                    <span className="font-bold text-terminal-green">
+                        <CurrencyDisplay value={summary.total_income} isPrivacyActive={isPrivacyActive} width="full" />
                     </span>
-                </span>
-                <span className="text-terminal-gray">|</span>
-                <span className="text-terminal-light-gray">
-                    OUTLAY: <span className="font-bold text-terminal-red">
-                        <PrivacyValue isPrivacyActive={isPrivacyActive}>
-                            {formatCurrency(summary.effective_projected_expenses)}
-                        </PrivacyValue>
+                </div>
+                <span className="text-terminal-gray hidden sm:inline">|</span>
+                <div className="flex items-center space-x-2">
+                    <span className="text-terminal-light-gray">OUTLAY:</span>
+                    <span className="font-bold text-terminal-red">
+                         <CurrencyDisplay value={summary.effective_projected_expenses} isPrivacyActive={isPrivacyActive} width="full" />
                     </span>
-                </span>
-                 <span className="text-terminal-gray">|</span>
-                <span className="text-terminal-light-gray">
-                    NET: <span className={`font-bold ${netFlowColor}`}>
-                        {netFlowSign}
-                        <PrivacyValue isPrivacyActive={isPrivacyActive}>
-                            {formatCurrency(summary.net_cash_flow)}
-                        </PrivacyValue>
+                </div>
+                 <span className="text-terminal-gray hidden sm:inline">|</span>
+                <div className="flex items-center space-x-2">
+                    <span className="text-terminal-light-gray">NET:</span>
+                    <span className={`font-bold ${netFlowColor}`}>
+                        <CurrencyDisplay value={summary.net_cash_flow} isPrivacyActive={isPrivacyActive} width="full" />
                     </span>
-                </span>
+                </div>
             </div>
         </Card>
     );

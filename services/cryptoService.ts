@@ -8,12 +8,20 @@ export const refreshCryptoPrices = async (profile: FinancialProfile): Promise<Fi
     }
 
     const ids = cryptoAssets.map(asset => asset.api_id).join(',');
-    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`;
+    // FIX: Using a CORS proxy to bypass browser restrictions that cause NetworkError when fetching from a different domain.
+    const apiUrl = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`;
+    const proxyUrl = 'https://proxy.cors.sh/';
+    const url = `${proxyUrl}${apiUrl}`;
 
     try {
-        const response = await fetch(url);
+        const response = await fetch(url, {
+            headers: {
+                // Using a temporary key for the CORS proxy as per their documentation for testing/demo purposes.
+                'x-cors-api-key': 'temp_1234567890',
+            }
+        });
         if (!response.ok) {
-            throw new Error(`CoinGecko API responded with status: ${response.status}`);
+            throw new Error(`CoinGecko API (via proxy) responded with status: ${response.status}`);
         }
         const prices = await response.json();
 

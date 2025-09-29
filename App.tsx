@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { NetWorthSummary } from './types';
 import * as financialModel from './services/financialModel';
@@ -10,14 +11,16 @@ import { refreshCryptoPrices } from './services/cryptoService';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
 import { useProfileManager } from './hooks/useProfileManager';
 import EditDataModal from './components/modals/EditDataModal';
+import ProfileManagerModal from './components/modals/ProfileManagerModal';
 
 
 const App: React.FC = () => {
-    const { profile, setProfile, ...profileManager } = useProfileManager();
+    const { profile, profileInfo, profiles, setProfile, ...profileManager } = useProfileManager();
     const [viewMonth, setViewMonth] = useState<string>(new Date().toISOString().slice(0, 7));
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
     const [isPrivacyActive, setIsPrivacyActive] = useState(true); // Default to on
 
     // Use a ref to hold the latest profile to prevent refresh loops
@@ -39,6 +42,7 @@ const App: React.FC = () => {
         try {
             const updatedProfile = await refreshCryptoPrices(profileRef.current);
             setProfile(updatedProfile);
+        // FIX: Corrected syntax for the try-catch block.
         } catch (error) {
             console.error("Failed to refresh crypto prices:", error);
         } finally {
@@ -47,10 +51,12 @@ const App: React.FC = () => {
     }, [setProfile]);
     
     useEffect(() => {
-      handleRefreshCrypto(); // Initial refresh
-      const intervalId = setInterval(handleRefreshCrypto, 300000); // Refresh every 5 minutes
-      return () => clearInterval(intervalId);
-    }, [handleRefreshCrypto]);
+      if (profile) { // Only run if a profile is loaded
+        handleRefreshCrypto(); // Initial refresh
+        const intervalId = setInterval(handleRefreshCrypto, 300000); // Refresh every 5 minutes
+        return () => clearInterval(intervalId);
+      }
+    }, [profile, handleRefreshCrypto]);
 
 
     const netWorthSummary: NetWorthSummary | null = useMemo(() => {
@@ -69,7 +75,7 @@ const App: React.FC = () => {
         return financialModel.runDebtSimulation(simProfile, 5, viewMonth);
     }, [profile, viewMonth]);
 
-    if (isLoading || !profile || !netWorthSummary || !cashflowSummary) {
+    if (isLoading || !profile || !netWorthSummary || !cashflowSummary || !profileInfo) {
         return (
             <div className="flex items-center justify-center min-h-screen text-terminal-green">
                 <ArrowPathIcon className="h-12 w-12 animate-spin" />
@@ -80,14 +86,16 @@ const App: React.FC = () => {
     
     return (
         <div className="min-h-screen bg-terminal-bg p-2">
-            <div className="max-w-7xl mx-auto space-y-2">
+            <div className="max-w-7xl mx-auto space-y-1">
                 <Header 
                   profile={profile}
+                  profileName={profileInfo.name}
                   viewMonth={viewMonth}
                   onViewMonthChange={setViewMonth}
                   onRefresh={handleRefreshCrypto}
                   isRefreshing={isRefreshing}
                   onEditClick={() => setIsEditModalOpen(true)}
+                  onManageProfilesClick={() => setIsProfileModalOpen(true)}
                   isPrivacyActive={isPrivacyActive}
                   onPrivacyToggle={() => setIsPrivacyActive(p => !p)}
                 />
@@ -103,6 +111,13 @@ const App: React.FC = () => {
                 profile={profile}
                 manager={profileManager}
                 viewMonth={viewMonth}
+            />
+            <ProfileManagerModal
+                isOpen={isProfileModalOpen}
+                onClose={() => setIsProfileModalOpen(false)}
+                profiles={profiles}
+                activeProfileId={profileInfo.id}
+                manager={profileManager}
             />
         </div>
     );

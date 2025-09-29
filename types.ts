@@ -173,6 +173,14 @@ export interface FinancialProfile {
     settings: Settings;
 }
 
+// --- Multi-Profile Support ---
+export interface StoredProfile {
+    id: string;
+    name: string;
+    profile: FinancialProfile;
+}
+
+
 // --- ViewModel TypedDicts ---
 export interface NetWorthItem {
     name: string;

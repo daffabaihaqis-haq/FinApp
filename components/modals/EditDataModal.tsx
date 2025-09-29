@@ -5,7 +5,9 @@ import Modal from './Modal';
 import { BanknotesIcon, CalendarDaysIcon, ChartPieIcon, CogIcon, GiftIcon, ScaleIcon, ClipboardDocumentListIcon, CurrencyDollarIcon } from '@heroicons/react/24/outline';
 import { FormComponents } from '../forms/FormComponents';
 
-type ProfileManager = Omit<ReturnType<typeof useProfileManager>, 'profile' | 'setProfile'>;
+// FIX: Corrected the `ProfileManager` type by adding `profileInfo` and `profiles` to the `Omit` clause.
+// This aligns the type with the object created using the rest operator in `App.tsx`, which excludes these properties.
+type ProfileManager = Omit<ReturnType<typeof useProfileManager>, 'profile' | 'profileInfo' | 'profiles' | 'setProfile'>;
 
 interface EditDataModalProps {
     isOpen: boolean;

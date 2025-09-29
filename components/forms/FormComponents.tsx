@@ -4,25 +4,27 @@ import { useProfileManager } from '../../hooks/useProfileManager';
 import * as financialModel from '../../services/financialModel';
 import { PlusIcon, PencilIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/solid';
 
-type ProfileManager = Omit<ReturnType<typeof useProfileManager>, 'profile' | 'setProfile'>;
+// FIX: Corrected the `ProfileManager` type by adding `profileInfo` and `profiles` to the `Omit` clause.
+// This ensures type consistency with the `profileManager` object passed down from `App.tsx`.
+type ProfileManager = Omit<ReturnType<typeof useProfileManager>, 'profile' | 'profileInfo' | 'profiles' | 'setProfile'>;
 
 // Generic components
-const FormField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+export const FormField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
     <div>
         <label className="block text-terminal-light-gray mb-1">{label}:</label>
         {children}
     </div>
 );
 
-const Input = (props: React.ComponentProps<'input'>) => (
+export const Input = (props: React.ComponentProps<'input'>) => (
     <input {...props} className={`w-full bg-terminal-bg border border-terminal-gray rounded-none px-2 py-1 text-terminal-green focus:ring-1 focus:ring-terminal-green focus:border-terminal-green ${props.className}`} />
 );
 
-const Select = (props: React.ComponentProps<'select'>) => (
+export const Select = (props: React.ComponentProps<'select'>) => (
     <select {...props} className={`w-full bg-terminal-bg border border-terminal-gray rounded-none px-2 py-1 text-terminal-green focus:ring-1 focus:ring-terminal-green focus:border-terminal-green ${props.className}`} />
 );
 
-const Checkbox: React.FC<{ label: string; checked: boolean; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; name: string; }> = ({ label, ...props }) => (
+export const Checkbox: React.FC<{ label: string; checked: boolean; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; name: string; }> = ({ label, ...props }) => (
     <label className="flex items-center space-x-2 text-terminal-light-gray">
         <Input {...props} type="checkbox" className="!w-4 !h-4" />
         <span>{label}</span>
@@ -30,8 +32,8 @@ const Checkbox: React.FC<{ label: string; checked: boolean; onChange: (e: React.
 );
 
 
-const Button: React.FC<{ onClick?: () => void; type?: 'button' | 'submit' | 'reset'; children: React.ReactNode; variant?: 'primary' | 'secondary' | 'danger'; className?: string, disabled?: boolean }> = ({ children, variant = 'primary', ...props }) => {
-    const baseClasses = "px-2 py-1 font-bold transition-colors disabled:opacity-50";
+export const Button: React.FC<{ onClick?: () => void; type?: 'button' | 'submit' | 'reset'; children: React.ReactNode; variant?: 'primary' | 'secondary' | 'danger'; className?: string, disabled?: boolean }> = ({ children, variant = 'primary', ...props }) => {
+    const baseClasses = "px-2 py-1 font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
     const variantClasses = {
         primary: "bg-terminal-green-dark text-terminal-bg hover:bg-terminal-green",
         secondary: "bg-terminal-gray text-terminal-bg hover:bg-terminal-light-gray",
