@@ -19,11 +19,11 @@ const Header: React.FC<HeaderProps> = ({ profile, viewMonth, onViewMonthChange, 
     };
 
     return (
-        <div className="bg-black border-2 border-terminal-gray p-2 flex flex-col sm:flex-row justify-between items-center space-y-2 sm:space-y-0">
-            <h1 className="text-lg sm:text-xl font-bold text-terminal-green tracking-widest">
+        <div className="bg-black border-2 border-terminal-gray p-2 flex flex-col sm:flex-row justify-between items-center space-y-1 sm:space-y-0">
+            <h1 className="font-bold text-terminal-green tracking-widest">
                 F I N A P P _ v1.0
             </h1>
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
+            <div className="flex flex-wrap items-center justify-center gap-2">
                 <span className="text-terminal-light-gray">
                     STRATEGY: <span className="font-semibold text-terminal-yellow">{strategy}</span>
                 </span>
@@ -39,14 +39,14 @@ const Header: React.FC<HeaderProps> = ({ profile, viewMonth, onViewMonthChange, 
                 </div>
                  <button
                     onClick={onEditClick}
-                    className="text-terminal-yellow hover:bg-terminal-yellow hover:text-terminal-bg px-2"
+                    className="text-terminal-yellow hover:bg-terminal-yellow hover:text-terminal-bg px-2 py-0"
                 >
                     &gt; EDIT_DATA
                 </button>
                 <button
                     onClick={onRefresh}
                     disabled={isRefreshing}
-                    className="text-terminal-cyan hover:bg-terminal-cyan hover:text-terminal-bg px-2 disabled:opacity-50"
+                    className="text-terminal-cyan hover:bg-terminal-cyan hover:text-terminal-bg px-2 py-0 disabled:opacity-50"
                 >
                     {isRefreshing ? 'REFRESHING...' : '> REFRESH_DATA'}
                 </button>

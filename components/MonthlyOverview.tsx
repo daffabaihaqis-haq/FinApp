@@ -21,7 +21,7 @@ const MonthlyOverview: React.FC<MonthlyOverviewProps> = ({ summary }) => {
 
     return (
         <Card title="Cashflow">
-            <div className="flex flex-wrap justify-between items-center text-center text-sm sm:text-base">
+            <div className="flex flex-wrap justify-between items-center text-center">
                 <span className="text-terminal-light-gray">
                     INCOME: <span className="font-bold text-terminal-green">{formatCurrency(summary.total_income)}</span>
                 </span>

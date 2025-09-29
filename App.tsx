@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { NetWorthSummary } from './types';
 import * as financialModel from './services/financialModel';
 import Header from './components/Header';
@@ -19,6 +19,12 @@ const App: React.FC = () => {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
+    // Use a ref to hold the latest profile to prevent refresh loops
+    const profileRef = useRef(profile);
+    useEffect(() => {
+        profileRef.current = profile;
+    });
+
     useEffect(() => {
         if (profile) {
             setIsLoading(false);
@@ -27,24 +33,23 @@ const App: React.FC = () => {
     
 
     const handleRefreshCrypto = useCallback(async () => {
-        if (!profile) return;
+        if (!profileRef.current) return;
         setIsRefreshing(true);
         try {
-            const updatedProfile = await refreshCryptoPrices(profile);
+            const updatedProfile = await refreshCryptoPrices(profileRef.current);
             setProfile(updatedProfile);
         } catch (error) {
             console.error("Failed to refresh crypto prices:", error);
         } finally {
             setIsRefreshing(false);
         }
-    }, [profile, setProfile]);
+    }, [setProfile]);
     
     useEffect(() => {
       handleRefreshCrypto(); // Initial refresh
       const intervalId = setInterval(handleRefreshCrypto, 300000); // Refresh every 5 minutes
       return () => clearInterval(intervalId);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [profile?.investments.items]);
+    }, [handleRefreshCrypto]);
 
 
     const netWorthSummary: NetWorthSummary | null = useMemo(() => {
@@ -67,14 +72,14 @@ const App: React.FC = () => {
         return (
             <div className="flex items-center justify-center min-h-screen text-terminal-green">
                 <ArrowPathIcon className="h-12 w-12 animate-spin" />
-                <span className="ml-4 text-xl">LOADING SYSTEM...</span>
+                <span className="ml-4">LOADING SYSTEM...</span>
             </div>
         );
     }
     
     return (
-        <div className="min-h-screen bg-terminal-bg p-2 sm:p-4">
-            <div className="max-w-7xl mx-auto space-y-4">
+        <div className="min-h-screen bg-terminal-bg p-2">
+            <div className="max-w-7xl mx-auto space-y-2">
                 <Header 
                   profile={profile}
                   viewMonth={viewMonth}
@@ -84,13 +89,13 @@ const App: React.FC = () => {
                   onEditClick={() => setIsEditModalOpen(true)}
                 />
                 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
                     <div className="lg:col-span-3">
                          <NetWorthSummaryPanel summary={netWorthSummary} />
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
                     <MonthlyOverview summary={cashflowSummary} />
                     <NetWorthProjection data={projectionData} viewMonth={viewMonth}/>
                 </div>
@@ -102,6 +107,7 @@ const App: React.FC = () => {
                 onClose={() => setIsEditModalOpen(false)}
                 profile={profile}
                 manager={profileManager}
+                viewMonth={viewMonth}
             />
         </div>
     );

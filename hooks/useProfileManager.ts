@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { FinancialProfile, Cash, IncomeSource, ProjectedExpense, DebtItem, InvestmentItem, PhysicalAsset } from '../types';
+import { FinancialProfile, Cash, IncomeSource, ProjectedExpense, DebtItem, InvestmentItem, PhysicalAsset, Settings, ActualExpense } from '../types';
 import { SAMPLE_DATA } from '../services/sampleData';
 import * as financialModel from '../services/financialModel';
 
@@ -80,6 +80,51 @@ export const useProfileManager = () => {
             }
         });
     }, []);
+    
+    const saveSettings = useCallback((settings: Settings) => {
+        setProfile(prev => (prev ? { ...prev, settings } : null));
+    }, []);
+
+    const saveActualExpense = useCallback((month: string, expense: ActualExpense) => {
+        setProfile(prev => {
+            if (!prev) return null;
+            const newProfile = { ...prev };
+            const monthData = newProfile.monthly_data[month] || { actual_expenses: [], paid_statuses: {}, is_closed: false };
+            const expenses = [...monthData.actual_expenses];
+            const index = expenses.findIndex(e => e.id === expense.id);
+
+            if (index > -1) {
+                expenses[index] = expense;
+            } else {
+                expenses.push(expense);
+            }
+            
+            newProfile.monthly_data = {
+                ...newProfile.monthly_data,
+                [month]: { ...monthData, actual_expenses: expenses }
+            };
+            
+            return newProfile;
+        });
+    }, []);
+
+    const deleteActualExpense = useCallback((month: string, expenseId: string) => {
+        setProfile(prev => {
+            if (!prev) return null;
+            const newProfile = { ...prev };
+            const monthData = newProfile.monthly_data[month];
+            if (!monthData) return prev;
+
+            const expenses = monthData.actual_expenses.filter(e => e.id !== expenseId);
+            
+            newProfile.monthly_data = {
+                ...newProfile.monthly_data,
+                [month]: { ...monthData, actual_expenses: expenses }
+            };
+
+            return newProfile;
+        });
+    }, []);
 
 
     return { 
@@ -95,6 +140,9 @@ export const useProfileManager = () => {
         saveInvestmentItem: (item: InvestmentItem) => saveListItem('investments', item),
         deleteInvestmentItem: (id: string) => deleteListItem('investments', id),
         savePhysicalAsset: (item: PhysicalAsset) => saveListItem('physical_assets', item),
-        deletePhysicalAsset: (id:string) => deleteListItem('physical_assets', id)
+        deletePhysicalAsset: (id:string) => deleteListItem('physical_assets', id),
+        saveSettings,
+        saveActualExpense,
+        deleteActualExpense
     };
 };

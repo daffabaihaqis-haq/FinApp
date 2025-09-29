@@ -1,83 +1,70 @@
 import React from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import Card from './Card';
 import { format, addMonths } from 'date-fns';
-
-interface ProjectionDataPoint {
-    month: string;
-    netWorth: number;
-}
 
 interface NetWorthProjectionProps {
     data: number[];
     viewMonth: string;
 }
 
-const formatYAxis = (tickItem: number) => {
-    if (Math.abs(tickItem) >= 1e6) {
-        return `$${(tickItem / 1e6).toFixed(1)}M`;
+const formatProjectionNumber = (num: number): string => {
+    const sign = num >= 0 ? ' ' : '-';
+    const absNum = Math.abs(num);
+    let s_num: string;
+    if (absNum < 1000) {
+        s_num = `${absNum.toFixed(0)}`;
+    } else if (absNum < 100000) {
+        s_num = `${Math.ceil(absNum / 1000).toFixed(0)}k`;
+    } else if (absNum < 1_000_000) {
+        s_num = `${(absNum / 1000).toFixed(0)}k`;
+    } else {
+        s_num = `${(absNum / 1_000_000).toFixed(1)}M`;
     }
-    if (Math.abs(tickItem) >= 1e3) {
-        return `$${(tickItem / 1e3).toFixed(0)}k`;
-    }
-    return `$${tickItem}`;
-};
-
-const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-        return (
-            <div className="bg-terminal-bg border border-terminal-gray p-2">
-                <p className="label font-bold text-terminal-light-gray">{label}</p>
-                <p className="intro text-terminal-cyan">{`Net Worth: ${formatYAxis(payload[0].value)}`}</p>
-            </div>
-        );
-    }
-    return null;
+    return `${sign}$${s_num.padEnd(4)}`;
 };
 
 const NetWorthProjection: React.FC<NetWorthProjectionProps> = ({ data, viewMonth }) => {
-    const chartData: ProjectionDataPoint[] = data.map((value, index) => {
-        const date = addMonths(new Date(`${viewMonth}-02`), index); // Use day 02 to avoid timezone issues
-        return {
-            month: format(date, 'MMM-yy'),
-            netWorth: value,
-        };
-    });
+    if (!data || data.length === 0) {
+        return (
+            <Card title="5-YEAR NET WORTH PROJECTION">
+                <p className="text-center text-terminal-gray">No projection data available.</p>
+            </Card>
+        );
+    }
+    
+    const startDate = new Date(`${viewMonth}-02`); // Use day 02 to avoid timezone issues
+    
+    const monthHeaders = Array.from({ length: 12 }, (_, i) => format(addMonths(startDate, i), 'MMM'));
+
+    const yearlyData: { year: number; values: number[] }[] = [];
+    for (let i = 0; i < data.length / 12; i++) {
+        const year = startDate.getFullYear() + i;
+        const rowData = data.slice(i * 12, (i + 1) * 12);
+        yearlyData.push({ year, values: rowData });
+    }
 
     return (
-        <Card title="Projection">
-            <div style={{ width: '100%', height: 250 }}>
-                <ResponsiveContainer>
-                    <LineChart
-                        data={chartData}
-                        margin={{
-                            top: 5,
-                            right: 5,
-                            left: 15,
-                            bottom: 5,
-                        }}
-                    >
-                        <CartesianGrid strokeDasharray="1 1" stroke="#333" />
-                        <XAxis 
-                            dataKey="month" 
-                            stroke="#AAAAAA"
-                            fontSize={12}
-                            tickLine={false}
-                            axisLine={{stroke: '#555555'}}
-                            interval={11}
-                        />
-                        <YAxis 
-                            stroke="#AAAAAA" 
-                            fontSize={12}
-                            tickLine={false}
-                            axisLine={{stroke: '#555555'}}
-                            tickFormatter={formatYAxis} 
-                        />
-                        <Tooltip content={<CustomTooltip />} cursor={{stroke: '#F3F99D', strokeWidth: 1, strokeDasharray: '3 3'}}/>
-                        <Legend wrapperStyle={{fontSize: "12px", paddingTop: '10px'}}/>
-                        <Line type="monotone" dataKey="netWorth" stroke="#33FF33" strokeWidth={2} dot={false} name="Projected Net Worth" />
-                    </LineChart>
-                </ResponsiveContainer>
+        <Card title="5-YEAR NET WORTH PROJECTION">
+            <div className="overflow-x-auto">
+                <table className="w-full whitespace-nowrap">
+                    <thead>
+                        <tr>
+                            <th className="text-left font-normal py-0.5 pr-2 w-14 text-terminal-cyan">YEAR</th>
+                            {monthHeaders.map(m => <th key={m} className="text-right font-normal py-0.5 px-1 w-20">{m}</th>)}
+                        </tr>
+                        <tr><td colSpan={13} className="py-0.5"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
+                    </thead>
+                    <tbody>
+                        {yearlyData.map(({ year, values }) => (
+                            <tr key={year}>
+                                <td className="font-bold text-terminal-cyan py-0.5 pr-2">{year}</td>
+                                {values.map((val, idx) => (
+                                    <td key={idx} className="text-right py-0.5 px-1">{formatProjectionNumber(val)}</td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             </div>
         </Card>
     );

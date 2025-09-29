@@ -125,6 +125,13 @@ export function getNetWorthSummaryForMonth(profile: FinancialProfile, viewMonth:
 
     const assetCategories: NetWorthCategory[] = [];
     const liabilityCategories: NetWorthCategory[] = [];
+
+    const openDebtsWithProperty = adjustedProfile.debt.items.filter(
+        (i): i is Mortgage | AutoLoan => 
+        (i.debt_type === 'mortgage' || i.debt_type === 'auto_loan') && 
+        i.status === 'open' &&
+        (((i as Mortgage).property_value > 0) || ((i as AutoLoan).vehicle_value > 0))
+    );
     
     const assetConfigs: [string, any[], (i: any) => number, (i: any) => string][] = [
         ["Cash", [adjustedProfile.cash], i => i.on_hand, () => "Cash on Hand"],
@@ -133,6 +140,7 @@ export function getNetWorthSummaryForMonth(profile: FinancialProfile, viewMonth:
         ["Brokerage", adjustedProfile.investments.items.filter(i => ['stock', 'crypto'].includes(i.investment_type)), i => i.investment_type === 'stock' ? (i as Stock).value : (i as CryptoAsset).quantity * (i as CryptoAsset).last_price, i => i.name],
         ["CDs & T-Bills", adjustedProfile.investments.items.filter(i => ['cd', 'tbill'].includes(i.investment_type)), i => i.investment_type === 'cd' ? (i as CertificateOfDeposit).principal : (i as TBill).purchase_price, i => i.name],
         ["Physical Assets", adjustedProfile.physical_assets, i => i.value, i => i.name],
+        ["Real Estate & Vehicles", openDebtsWithProperty, i => (i.debt_type === 'mortgage' ? (i as Mortgage).property_value : (i as AutoLoan).vehicle_value), i => i.name],
     ];
     
     for (const [name, items, valAcc, nameAcc] of assetConfigs) {
@@ -217,9 +225,12 @@ export function runDebtSimulation(dataSource: FinancialProfile, yearsToProject =
     let simSavingsBalances: Record<string, number> = {};
     simProfile.investments.items.filter((i): i is SavingsAccount => i.investment_type === 'savings').forEach(i => simSavingsBalances[i.name] = i.balance);
 
-    const otherAssetValue = simProfile.investments.items.filter(i => ['cd', 'tbill'].includes(i.investment_type))
+    const fixedAssetValue = simProfile.investments.items.filter(i => ['cd', 'tbill'].includes(i.investment_type))
       .reduce((sum, i) => sum + (i.investment_type === 'cd' ? (i as CertificateOfDeposit).principal : (i as TBill).purchase_price), 0)
-      + simProfile.physical_assets.reduce((sum, p) => sum + p.value, 0);
+      + simProfile.physical_assets.reduce((sum, p) => sum + p.value, 0)
+      + simProfile.debt.items
+        .filter((i): i is Mortgage | AutoLoan => (i.debt_type === 'mortgage' || i.debt_type === 'auto_loan') && i.status === 'open')
+        .reduce((sum, i) => sum + (i.debt_type === 'mortgage' ? i.property_value : i.vehicle_value), 0);
 
     let simCashOnHand = simProfile.cash.on_hand;
     let openDebts = simProfile.debt.items.filter(d => d.status === 'open');
@@ -308,7 +319,7 @@ export function runDebtSimulation(dataSource: FinancialProfile, yearsToProject =
         }
         openDebts = openDebts.filter(d => !paidOffThisMonth.find(paid => getIdentifier(paid) === getIdentifier(d)));
 
-        const currentTotalAssets = simInvestmentValue + Object.values(simSavingsBalances).reduce((a,b)=>a+b,0) + simCashOnHand + otherAssetValue;
+        const currentTotalAssets = simInvestmentValue + Object.values(simSavingsBalances).reduce((a,b)=>a+b,0) + simCashOnHand + fixedAssetValue;
         const totalLiabilities = Object.values(currentBalances).reduce((a,b)=>a+b,0);
         monthlyNetWorthProjection.push(currentTotalAssets - totalLiabilities);
     }

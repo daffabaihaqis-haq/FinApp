@@ -57,11 +57,11 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth }) => 
 
         return (
             <tr key={identifier} className={`${isPaidOverall ? 'text-terminal-gray' : 'text-terminal-light-gray'}`}>
-                <td className="py-1 pr-4 text-left">{identifier} <span className="text-xs">{details}</span></td>
-                <td className="py-1 px-2 text-right">${formatCurrency(projectedAmount)}</td>
-                <td className="py-1 px-2 text-right">${formatCurrency(actualSpent)}</td>
-                <td className={`py-1 px-2 text-right ${displayRemaining < 0 ? 'text-terminal-red' : 'text-terminal-green'}`}>{displayRemaining >= 0 ? ' ' : ''}${formatCurrency(displayRemaining)}</td>
-                <td className="py-1 pl-4 text-center">
+                <td className="py-0.5 pr-2 text-left">{identifier} <span>{details}</span></td>
+                <td className="py-0.5 px-2 text-right">${formatCurrency(projectedAmount)}</td>
+                <td className="py-0.5 px-2 text-right">${formatCurrency(actualSpent)}</td>
+                <td className={`py-0.5 px-2 text-right ${displayRemaining < 0 ? 'text-terminal-red' : 'text-terminal-green'}`}>{displayRemaining >= 0 ? ' ' : ''}${formatCurrency(displayRemaining)}</td>
+                <td className="py-0.5 pl-2 text-center">
                   {isPaidOverall ? (
                      <span className="text-terminal-green font-bold">[PAID]</span>
                   ) : (
@@ -76,11 +76,11 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth }) => 
     if (unplannedTotal > 0) {
         tableRows.push(
             <tr key="unplanned">
-                <td className="py-1 pr-4 text-left">Unplanned Spending</td>
-                <td className="py-1 px-2 text-right text-terminal-gray">N/A</td>
-                <td className="py-1 px-2 text-right">${formatCurrency(unplannedTotal)}</td>
-                <td className="py-1 px-2 text-right text-terminal-gray">N/A</td>
-                <td className="py-1 pl-4 text-center"></td>
+                <td className="py-0.5 pr-2 text-left">Unplanned Spending</td>
+                <td className="py-0.5 px-2 text-right text-terminal-gray">N/A</td>
+                <td className="py-0.5 px-2 text-right">${formatCurrency(unplannedTotal)}</td>
+                <td className="py-0.5 px-2 text-right text-terminal-gray">N/A</td>
+                <td className="py-0.5 pl-2 text-center"></td>
             </tr>
         );
     }
@@ -88,28 +88,28 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth }) => 
     return (
         <Card title="Expenses">
             <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full">
                     <thead>
                         <tr className="text-terminal-yellow">
-                            <th className="py-2 pr-4 text-left font-normal">ITEM/DETAILS</th>
-                            <th className="py-2 px-2 text-right font-normal">PROJECTED</th>
-                            <th className="py-2 px-2 text-right font-normal">ACTUAL</th>
-                            <th className="py-2 px-2 text-right font-normal">REMAINING</th>
-                            <th className="py-2 pl-4 text-center font-normal">STATUS</th>
+                            <th className="py-1 pr-2 text-left font-normal">ITEM/DETAILS</th>
+                            <th className="py-1 px-2 text-right font-normal">PROJECTED</th>
+                            <th className="py-1 px-2 text-right font-normal">ACTUAL</th>
+                            <th className="py-1 px-2 text-right font-normal">REMAINING</th>
+                            <th className="py-1 pl-2 text-center font-normal">STATUS</th>
                         </tr>
-                        <tr><td colSpan={5} className="py-1"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
+                        <tr><td colSpan={5} className="py-0.5"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
                     </thead>
                     <tbody>
                        {tableRows}
                     </tbody>
                     <tfoot>
-                        <tr><td colSpan={5} className="py-1"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
+                        <tr><td colSpan={5} className="py-0.5"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
                         <tr className="font-bold text-terminal-cyan">
-                           <td className="py-2 pr-4 text-left">TOTALS</td>
-                           <td className="py-2 px-2 text-right">${formatCurrency(totalProjected)}</td>
-                           <td className="py-2 px-2 text-right">${formatCurrency(totalActual)}</td>
-                           <td className="py-2 px-2 text-right">${formatCurrency(totalEffectiveRemaining)}</td>
-                           <td className="py-2 pl-4 text-center">
+                           <td className="py-1 pr-2 text-left">TOTALS</td>
+                           <td className="py-1 px-2 text-right">${formatCurrency(totalProjected)}</td>
+                           <td className="py-1 px-2 text-right">${formatCurrency(totalActual)}</td>
+                           <td className="py-1 px-2 text-right">${formatCurrency(totalEffectiveRemaining)}</td>
+                           <td className="py-1 pl-2 text-center">
                                 {totalProjected > 0 ? `${((totalActual / totalProjected) * 100).toFixed(1)}%` : '0.0%'}
                            </td>
                         </tr>

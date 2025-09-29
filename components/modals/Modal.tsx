@@ -33,7 +33,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, title }) => {
 
   return ReactDOM.createPortal(
     <div
-      className="fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-center p-4 font-mono"
+      className="fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-center p-2 font-mono"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -45,7 +45,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, title }) => {
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex justify-between items-center p-2 bg-terminal-gray text-terminal-bg flex-shrink-0">
-          <h2 id="modal-title" className="text-sm font-bold tracking-widest uppercase">
+          <h2 id="modal-title" className="font-bold tracking-widest uppercase">
             {`C:\\FINAPP\\${title.replace(/\s/g, '_')}`}
           </h2>
           <button
@@ -56,7 +56,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, title }) => {
             [X]
           </button>
         </header>
-        <main className="p-4 sm:p-6 overflow-y-auto">
+        <main className="p-2 overflow-y-auto">
           {children}
         </main>
       </div>
