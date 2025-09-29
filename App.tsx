@@ -18,6 +18,7 @@ const App: React.FC = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [isPrivacyActive, setIsPrivacyActive] = useState(true); // Default to on
 
     // Use a ref to hold the latest profile to prevent refresh loops
     const profileRef = useRef(profile);
@@ -87,20 +88,14 @@ const App: React.FC = () => {
                   onRefresh={handleRefreshCrypto}
                   isRefreshing={isRefreshing}
                   onEditClick={() => setIsEditModalOpen(true)}
+                  isPrivacyActive={isPrivacyActive}
+                  onPrivacyToggle={() => setIsPrivacyActive(p => !p)}
                 />
                 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-2">
-                    <div className="lg:col-span-3">
-                         <NetWorthSummaryPanel summary={netWorthSummary} />
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                    <MonthlyOverview summary={cashflowSummary} />
-                    <NetWorthProjection data={projectionData} viewMonth={viewMonth}/>
-                </div>
-                
-                <SpendingTable profile={profile} viewMonth={viewMonth} />
+                <NetWorthSummaryPanel summary={netWorthSummary} isPrivacyActive={isPrivacyActive} />
+                <MonthlyOverview summary={cashflowSummary} isPrivacyActive={isPrivacyActive} />
+                <NetWorthProjection data={projectionData} viewMonth={viewMonth} isPrivacyActive={isPrivacyActive}/>
+                <SpendingTable profile={profile} viewMonth={viewMonth} isPrivacyActive={isPrivacyActive} />
             </div>
             <EditDataModal
                 isOpen={isEditModalOpen}

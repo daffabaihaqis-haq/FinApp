@@ -2,10 +2,12 @@ import React from 'react';
 import { FinancialProfile, DebtItem, ProjectedExpense } from '../types';
 import * as financialModel from '../services/financialModel';
 import Card from './Card';
+import PrivacyValue from './PrivacyValue';
 
 interface SpendingTableProps {
     profile: FinancialProfile;
     viewMonth: string;
+    isPrivacyActive: boolean;
 }
 
 const formatCurrency = (value: number) => {
@@ -16,7 +18,7 @@ const formatCurrency = (value: number) => {
     return formatted.padStart(10, ' ');
 };
 
-const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth }) => {
+const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth, isPrivacyActive }) => {
     const monthData = profile.monthly_data[viewMonth] || { actual_expenses: [], paid_statuses: {}, is_closed: false };
     const startingBalances = financialModel.projectBalancesToMonth(profile, viewMonth);
 
@@ -32,6 +34,8 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth }) => 
     let totalProjected = 0;
     const totalActual = Object.values(actualsByCategory).reduce((sum, amount) => sum + amount, 0);
     let totalEffectiveRemaining = 0;
+
+    const placeholder = ' '.padStart(11, '*');
 
     const tableRows = allExpenseItems.map(item => {
         const identifier = financialModel.getIdentifier(item);
@@ -58,9 +62,22 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth }) => 
         return (
             <tr key={identifier} className={`${isPaidOverall ? 'text-terminal-gray' : 'text-terminal-light-gray'}`}>
                 <td className="py-0.5 pr-2 text-left">{identifier} <span>{details}</span></td>
-                <td className="py-0.5 px-2 text-right">${formatCurrency(projectedAmount)}</td>
-                <td className="py-0.5 px-2 text-right">${formatCurrency(actualSpent)}</td>
-                <td className={`py-0.5 px-2 text-right ${displayRemaining < 0 ? 'text-terminal-red' : 'text-terminal-green'}`}>{displayRemaining >= 0 ? ' ' : ''}${formatCurrency(displayRemaining)}</td>
+                <td className="py-0.5 px-2 text-right">
+                    <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder={placeholder}>
+                        ${formatCurrency(projectedAmount)}
+                    </PrivacyValue>
+                </td>
+                <td className="py-0.5 px-2 text-right">
+                     <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder={placeholder}>
+                        ${formatCurrency(actualSpent)}
+                    </PrivacyValue>
+                </td>
+                <td className={`py-0.5 px-2 text-right ${displayRemaining < 0 ? 'text-terminal-red' : 'text-terminal-green'}`}>
+                    {displayRemaining >= 0 ? ' ' : ''}
+                    <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder={placeholder}>
+                        ${formatCurrency(displayRemaining)}
+                    </PrivacyValue>
+                </td>
                 <td className="py-0.5 pl-2 text-center">
                   {isPaidOverall ? (
                      <span className="text-terminal-green font-bold">[PAID]</span>
@@ -78,7 +95,11 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth }) => 
             <tr key="unplanned">
                 <td className="py-0.5 pr-2 text-left">Unplanned Spending</td>
                 <td className="py-0.5 px-2 text-right text-terminal-gray">N/A</td>
-                <td className="py-0.5 px-2 text-right">${formatCurrency(unplannedTotal)}</td>
+                <td className="py-0.5 px-2 text-right">
+                    <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder={placeholder}>
+                        ${formatCurrency(unplannedTotal)}
+                    </PrivacyValue>
+                </td>
                 <td className="py-0.5 px-2 text-right text-terminal-gray">N/A</td>
                 <td className="py-0.5 pl-2 text-center"></td>
             </tr>
@@ -106,9 +127,21 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth }) => 
                         <tr><td colSpan={5} className="py-0.5"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
                         <tr className="font-bold text-terminal-cyan">
                            <td className="py-1 pr-2 text-left">TOTALS</td>
-                           <td className="py-1 px-2 text-right">${formatCurrency(totalProjected)}</td>
-                           <td className="py-1 px-2 text-right">${formatCurrency(totalActual)}</td>
-                           <td className="py-1 px-2 text-right">${formatCurrency(totalEffectiveRemaining)}</td>
+                           <td className="py-1 px-2 text-right">
+                               <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder={placeholder}>
+                                   ${formatCurrency(totalProjected)}
+                               </PrivacyValue>
+                           </td>
+                           <td className="py-1 px-2 text-right">
+                               <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder={placeholder}>
+                                   ${formatCurrency(totalActual)}
+                               </PrivacyValue>
+                           </td>
+                           <td className="py-1 px-2 text-right">
+                               <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder={placeholder}>
+                                   ${formatCurrency(totalEffectiveRemaining)}
+                               </PrivacyValue>
+                           </td>
                            <td className="py-1 pl-2 text-center">
                                 {totalProjected > 0 ? `${((totalActual / totalProjected) * 100).toFixed(1)}%` : '0.0%'}
                            </td>

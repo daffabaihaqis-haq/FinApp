@@ -8,9 +8,11 @@ interface HeaderProps {
     onRefresh: () => void;
     isRefreshing: boolean;
     onEditClick: () => void;
+    isPrivacyActive: boolean;
+    onPrivacyToggle: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ profile, viewMonth, onViewMonthChange, onRefresh, isRefreshing, onEditClick }) => {
+const Header: React.FC<HeaderProps> = ({ profile, viewMonth, onViewMonthChange, onRefresh, isRefreshing, onEditClick, isPrivacyActive, onPrivacyToggle }) => {
     const { settings } = profile;
     const strategy = settings.debt_strategy.toUpperCase();
 
@@ -42,6 +44,12 @@ const Header: React.FC<HeaderProps> = ({ profile, viewMonth, onViewMonthChange, 
                     className="text-terminal-yellow hover:bg-terminal-yellow hover:text-terminal-bg px-2 py-0"
                 >
                     &gt; EDIT_DATA
+                </button>
+                <button
+                    onClick={onPrivacyToggle}
+                    className="text-terminal-yellow hover:bg-terminal-yellow hover:text-terminal-bg px-2 py-0"
+                >
+                    &gt; PRIVACY: {isPrivacyActive ? 'ON' : 'OFF'}
                 </button>
                 <button
                     onClick={onRefresh}

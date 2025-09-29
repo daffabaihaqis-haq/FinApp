@@ -1,10 +1,12 @@
 import React from 'react';
 import Card from './Card';
 import { format, addMonths } from 'date-fns';
+import PrivacyValue from './PrivacyValue';
 
 interface NetWorthProjectionProps {
     data: number[];
     viewMonth: string;
+    isPrivacyActive: boolean;
 }
 
 const formatProjectionNumber = (num: number): string => {
@@ -23,7 +25,7 @@ const formatProjectionNumber = (num: number): string => {
     return `${sign}$${s_num.padEnd(4)}`;
 };
 
-const NetWorthProjection: React.FC<NetWorthProjectionProps> = ({ data, viewMonth }) => {
+const NetWorthProjection: React.FC<NetWorthProjectionProps> = ({ data, viewMonth, isPrivacyActive }) => {
     if (!data || data.length === 0) {
         return (
             <Card title="5-YEAR NET WORTH PROJECTION">
@@ -59,7 +61,11 @@ const NetWorthProjection: React.FC<NetWorthProjectionProps> = ({ data, viewMonth
                             <tr key={year}>
                                 <td className="font-bold text-terminal-cyan py-0.5 pr-2">{year}</td>
                                 {values.map((val, idx) => (
-                                    <td key={idx} className="text-right py-0.5 px-1">{formatProjectionNumber(val)}</td>
+                                    <td key={idx} className="text-right py-0.5 px-1">
+                                      <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder=" $**** ">
+                                        {formatProjectionNumber(val)}
+                                      </PrivacyValue>
+                                    </td>
                                 ))}
                             </tr>
                         ))}
