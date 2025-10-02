@@ -1,10 +1,54 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { FinancialProfile, StoredProfile, Cash, IncomeSource, ProjectedExpense, DebtItem, InvestmentItem, PhysicalAsset, Settings, ActualExpense } from '../types';
-import { SAMPLE_DATA } from '../services/sampleData';
+import { BLANK_DATA, SAMPLE_DATA } from '../services/sampleData';
 import * as financialModel from '../services/financialModel';
+import { format } from 'date-fns';
 
 const PROFILES_KEY = 'finapp_profiles';
 const ACTIVE_PROFILE_ID_KEY = 'finapp_active_profile_id';
+
+/**
+ * Normalizes a sample profile's monthly data to the current real-world month.
+ * This prevents new profiles from being created with outdated historical data,
+ * ensuring the user can always interact with the current month from a fresh start.
+ * @param profileData The raw sample FinancialProfile.
+ * @returns A new FinancialProfile with monthly_data adjusted to the current month.
+ */
+const initializeProfileMonthlyData = (profileData: FinancialProfile): FinancialProfile => {
+    const newProfile = JSON.parse(JSON.stringify(profileData));
+    const currentMonth = format(new Date(), 'yyyy-MM');
+
+    // Take the sample data from the first key, regardless of what it is.
+    const sampleMonthKey = Object.keys(newProfile.monthly_data)[0];
+    const sampleMonthData = sampleMonthKey ? newProfile.monthly_data[sampleMonthKey] : null;
+
+    // Reset monthly_data
+    newProfile.monthly_data = {};
+
+    if (sampleMonthData) {
+        // Move sample expenses to the current month, updating their dates
+        const updatedExpenses = sampleMonthData.actual_expenses.map((exp: ActualExpense) => ({
+            ...exp,
+            date: exp.date.replace(/^\d{4}-\d{2}/, currentMonth) // Replace YYYY-MM
+        }));
+
+        newProfile.monthly_data[currentMonth] = {
+            ...sampleMonthData,
+            actual_expenses: updatedExpenses,
+            is_closed: false // Ensure it's not closed
+        };
+    } else {
+        // If no sample month data, create a clean entry for the current month
+         newProfile.monthly_data[currentMonth] = {
+            actual_expenses: [],
+            paid_statuses: {},
+            is_closed: false
+        };
+    }
+    
+    return newProfile;
+};
+
 
 export const useProfileManager = () => {
     const [profiles, setProfiles] = useState<StoredProfile[]>([]);
@@ -16,16 +60,36 @@ export const useProfileManager = () => {
             const storedProfilesJSON = localStorage.getItem(PROFILES_KEY);
             if (storedProfilesJSON) {
                 loadedProfiles = JSON.parse(storedProfilesJSON);
+                
+                const currentMonthStr = format(new Date(), 'yyyy-MM');
+
+                // MIGRATION: Auto-close past months for existing profiles to fix state.
+                loadedProfiles = loadedProfiles.map(p => {
+                    let profile = p.profile;
+                    const monthsToClose = Object.keys(profile.monthly_data)
+                        .filter(m => !profile.monthly_data[m].is_closed && m < currentMonthStr)
+                        .sort();
+                    
+                    if (monthsToClose.length > 0) {
+                        console.log(`MIGRATING PROFILE: "${p.name}". Auto-closing past months:`, monthsToClose);
+                        for (const month of monthsToClose) {
+                            const result = financialModel.closeMonth(profile, month);
+                            profile = result.newProfile;
+                        }
+                        return { ...p, profile };
+                    }
+                    return p;
+                });
             }
         } catch (error) {
-            console.error("Failed to parse profiles from localStorage", error);
+            console.error("Failed to parse or migrate profiles from localStorage", error);
         }
 
         if (loadedProfiles.length === 0) {
             const defaultProfile: StoredProfile = {
                 id: crypto.randomUUID(),
-                name: "Sample Profile",
-                profile: financialModel.checkAndCloseDebts(SAMPLE_DATA)
+                name: "Default Profile",
+                profile: financialModel.checkAndCloseDebts(initializeProfileMonthlyData(SAMPLE_DATA))
             };
             loadedProfiles.push(defaultProfile);
         }
@@ -52,7 +116,7 @@ export const useProfileManager = () => {
         return profiles.find(p => p.id === activeProfileId) || null;
     }, [profiles, activeProfileId]);
 
-    const setProfile = useCallback((updater: (profile: FinancialProfile) => FinancialProfile) => {
+    const setProfileUpdater = useCallback((updater: (profile: FinancialProfile) => FinancialProfile) => {
         if (!activeProfileId) return;
         setProfiles(prev => prev.map(p => 
             p.id === activeProfileId 
@@ -71,14 +135,14 @@ export const useProfileManager = () => {
     }, [activeProfileId]);
 
     const updateCash = useCallback((on_hand: number) => {
-        setProfile(profile => ({ ...profile, cash: { on_hand } }));
-    }, [setProfile]);
+        setProfileUpdater(profile => ({ ...profile, cash: { on_hand } }));
+    }, [setProfileUpdater]);
 
     const saveListItem = useCallback(<T extends {id: string}>(
         listKey: 'income' | 'expenses' | 'debt' | 'investments' | 'physical_assets', 
         item: T
     ) => {
-        setProfile(profile => {
+        setProfileUpdater(profile => {
             let newList;
             if (listKey === 'physical_assets') {
                 const list = profile.physical_assets;
@@ -107,13 +171,13 @@ export const useProfileManager = () => {
                  return { ...profile, [listKey]: newList };
             }
         });
-    }, [setProfile]);
+    }, [setProfileUpdater]);
 
     const deleteListItem = useCallback((
         listKey: 'income' | 'expenses' | 'debt' | 'investments' | 'physical_assets', 
         id: string
     ) => {
-         setProfile(profile => {
+         setProfileUpdater(profile => {
             let newList;
              if (listKey === 'physical_assets') {
                 const list = profile.physical_assets;
@@ -130,14 +194,14 @@ export const useProfileManager = () => {
                 return { ...profile, [listKey]: newList };
             }
         });
-    }, [setProfile]);
+    }, [setProfileUpdater]);
     
     const saveSettings = useCallback((settings: Settings) => {
-        setProfile(profile => ({ ...profile, settings }));
-    }, [setProfile]);
+        setProfileUpdater(profile => ({ ...profile, settings }));
+    }, [setProfileUpdater]);
 
     const saveActualExpense = useCallback((month: string, expense: ActualExpense) => {
-        setProfile(profile => {
+        setProfileUpdater(profile => {
             const newProfile = { ...profile };
             const monthData = newProfile.monthly_data[month] || { actual_expenses: [], paid_statuses: {}, is_closed: false };
             const expenses = [...monthData.actual_expenses];
@@ -156,10 +220,10 @@ export const useProfileManager = () => {
             
             return newProfile;
         });
-    }, [setProfile]);
+    }, [setProfileUpdater]);
 
     const deleteActualExpense = useCallback((month: string, expenseId: string) => {
-        setProfile(profile => {
+        setProfileUpdater(profile => {
             const newProfile = { ...profile };
             const monthData = newProfile.monthly_data[month];
             if (!monthData) return profile;
@@ -173,7 +237,15 @@ export const useProfileManager = () => {
 
             return newProfile;
         });
-    }, [setProfile]);
+    }, [setProfileUpdater]);
+    
+    const closeMonth = useCallback((month: string): string | undefined => {
+        if (!activeProfile) return;
+        const { newProfile, nextMonth } = financialModel.closeMonth(activeProfile.profile, month);
+        updateProfileData(newProfile);
+        return nextMonth;
+    }, [activeProfile, updateProfileData]);
+
 
     // --- New Profile Management Functions ---
     const switchProfile = useCallback((id: string) => {
@@ -183,13 +255,10 @@ export const useProfileManager = () => {
     }, [profiles]);
 
     const createNewProfile = useCallback((name: string) => {
-        const newProfileData: FinancialProfile = JSON.parse(JSON.stringify(SAMPLE_DATA));
-        newProfileData.monthly_data = {}; // Start with clean monthly data
-
         const newProfile: StoredProfile = {
             id: crypto.randomUUID(),
             name,
-            profile: financialModel.checkAndCloseDebts(newProfileData)
+            profile: financialModel.checkAndCloseDebts(initializeProfileMonthlyData(BLANK_DATA))
         };
         setProfiles(prev => [...prev, newProfile]);
         setActiveProfileId(newProfile.id);
@@ -239,6 +308,7 @@ export const useProfileManager = () => {
         createNewProfile,
         deleteProfile,
         loadProfileFromFile,
+        closeMonth,
         updateCash,
         saveIncomeSource: (item: IncomeSource) => saveListItem('income', item),
         deleteIncomeSource: (id: string) => deleteListItem('income', id),

@@ -1,12 +1,14 @@
+
 import React, { useState, Fragment, useEffect } from 'react';
 import { FinancialProfile, Cash, IncomeSource, ProjectedExpense, PhysicalAsset, DebtItem, InvestmentItem, CreditCard, StudentLoan, PersonalLoan, Mortgage, AutoLoan, SavingsAccount, Stock, CertificateOfDeposit, TBill, CryptoAsset, RetirementAccount, Settings, ActualExpense } from '../../types';
 import { useProfileManager } from '../../hooks/useProfileManager';
 import * as financialModel from '../../services/financialModel';
 import { PlusIcon, PencilIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/solid';
+import { CurrencyDisplay } from '../CurrencyDisplay';
 
-// FIX: Corrected the `ProfileManager` type by adding `profileInfo` and `profiles` to the `Omit` clause.
+// FIX: Corrected the `ProfileManager` type by adding `profileInfo`, `profiles`, and `closeMonth` to the `Omit` clause.
 // This ensures type consistency with the `profileManager` object passed down from `App.tsx`.
-type ProfileManager = Omit<ReturnType<typeof useProfileManager>, 'profile' | 'profileInfo' | 'profiles' | 'setProfile'>;
+type ProfileManager = Omit<ReturnType<typeof useProfileManager>, 'profile' | 'profileInfo' | 'profiles' | 'setProfile' | 'closeMonth'>;
 
 // Generic components
 export const FormField: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -142,12 +144,15 @@ const IncomeForm: React.FC<{ itemToEdit: IncomeSource | null, onSave: (item: Inc
     );
 };
 
-const IncomeList: React.FC<{ profile: FinancialProfile, manager: ProfileManager }> = ({ profile, manager }) => {
+const IncomeList: React.FC<{ profile: FinancialProfile, manager: ProfileManager, isPrivacyActive: boolean }> = ({ profile, manager, isPrivacyActive }) => {
     const renderIncomeItem = (item: IncomeSource, onEdit: (item: IncomeSource) => void, onDelete: (id: string) => void) => (
         <div key={item.id} className="p-2 border border-terminal-gray flex justify-between items-center">
             <div>
                 <p className="font-bold">{item.source}</p>
-                <p className="text-terminal-green">${item.amount.toLocaleString()}/mo</p>
+                 <div className="text-terminal-green flex items-center">
+                   <CurrencyDisplay value={item.amount} isPrivacyActive={isPrivacyActive} format="full" width="auto" />
+                   <span className="ml-1">/mo</span>
+                </div>
             </div>
             <div className="flex gap-2">
                 <Button onClick={() => onEdit(item)} variant="secondary" className="!p-1"><PencilIcon className="h-4 w-4" /></Button>
@@ -181,12 +186,15 @@ const ProjectedExpenseForm: React.FC<{ itemToEdit: ProjectedExpense | null, onSa
     );
 };
 
-const ProjectedExpenseList: React.FC<{ profile: FinancialProfile, manager: ProfileManager }> = ({ profile, manager }) => {
+const ProjectedExpenseList: React.FC<{ profile: FinancialProfile, manager: ProfileManager, isPrivacyActive: boolean }> = ({ profile, manager, isPrivacyActive }) => {
     const renderItem = (item: ProjectedExpense, onEdit: (item: ProjectedExpense) => void, onDelete: (id: string) => void) => (
          <div key={item.id} className="p-2 border border-terminal-gray flex justify-between items-center">
             <div>
                 <p className="font-bold">{item.item}</p>
-                <p className="text-terminal-red">${item.amount.toLocaleString()}/mo</p>
+                <div className="text-terminal-red flex items-center">
+                   <CurrencyDisplay value={item.amount} isPrivacyActive={isPrivacyActive} format="full" width="auto" />
+                   <span className="ml-1">/mo</span>
+                </div>
             </div>
             <div className="flex gap-2">
                 <Button onClick={() => onEdit(item)} variant="secondary" className="!p-1"><PencilIcon className="h-4 w-4" /></Button>
@@ -239,7 +247,7 @@ const ActualExpenseForm: React.FC<{
     );
 };
 
-const ActualExpenseList: React.FC<{ profile: FinancialProfile, manager: ProfileManager, viewMonth: string }> = ({ profile, manager, viewMonth }) => {
+const ActualExpenseList: React.FC<{ profile: FinancialProfile, manager: ProfileManager, viewMonth: string, isPrivacyActive: boolean }> = ({ profile, manager, viewMonth, isPrivacyActive }) => {
     const monthData = profile.monthly_data[viewMonth] || { actual_expenses: [] };
     
     const FormComponent = (props: { itemToEdit: ActualExpense | null, onSave: (item: ActualExpense) => void, onCancel: () => void }) => (
@@ -250,7 +258,10 @@ const ActualExpenseList: React.FC<{ profile: FinancialProfile, manager: ProfileM
          <div key={item.id} className="p-2 border border-terminal-gray flex justify-between items-center">
             <div>
                 <p className="font-bold">{item.item} <span className="text-terminal-gray">({item.date})</span></p>
-                <p className="text-terminal-red">${item.amount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} [{item.category}]</p>
+                <div className="text-terminal-red flex items-center">
+                    <CurrencyDisplay value={item.amount} isPrivacyActive={isPrivacyActive} format="full" width="auto" />
+                    <span className="ml-2">[{item.category}]</span>
+                </div>
             </div>
             <div className="flex gap-2">
                 <Button onClick={() => onEdit(item)} variant="secondary" className="!p-1"><PencilIcon className="h-4 w-4" /></Button>
@@ -298,12 +309,14 @@ const PhysicalAssetForm: React.FC<{ itemToEdit: PhysicalAsset | null, onSave: (i
     );
 };
 
-const PhysicalAssetList: React.FC<{ profile: FinancialProfile, manager: ProfileManager }> = ({ profile, manager }) => {
+const PhysicalAssetList: React.FC<{ profile: FinancialProfile, manager: ProfileManager, isPrivacyActive: boolean }> = ({ profile, manager, isPrivacyActive }) => {
     const renderItem = (item: PhysicalAsset, onEdit: (item: PhysicalAsset) => void, onDelete: (id: string) => void) => (
         <div key={item.id} className="p-2 border border-terminal-gray flex justify-between items-center">
             <div>
                 <p className="font-bold">{item.name} <span className="text-terminal-gray">({item.category})</span></p>
-                <p className="text-terminal-yellow">${item.value.toLocaleString()}</p>
+                <div className="text-terminal-yellow">
+                    <CurrencyDisplay value={item.value} isPrivacyActive={isPrivacyActive} format="full" width="auto" />
+                </div>
             </div>
             <div className="flex gap-2">
                 <Button onClick={() => onEdit(item)} variant="secondary" className="!p-1"><PencilIcon className="h-4 w-4" /></Button>
@@ -407,7 +420,7 @@ const DebtForm: React.FC<{ itemToEdit: DebtItem | null, onSave: (item: DebtItem)
     )
 }
 
-const DebtList: React.FC<{ profile: FinancialProfile, manager: ProfileManager }> = ({ profile, manager }) => {
+const DebtList: React.FC<{ profile: FinancialProfile, manager: ProfileManager, isPrivacyActive: boolean }> = ({ profile, manager, isPrivacyActive }) => {
     const renderItem = (item: DebtItem, onEdit: (item: DebtItem) => void, onDelete: (id: string) => void) => {
         const displayName =
             item.debt_type === 'credit_card' ? item.card :
@@ -418,7 +431,10 @@ const DebtList: React.FC<{ profile: FinancialProfile, manager: ProfileManager }>
             <div key={item.id} className="p-2 border border-terminal-gray flex justify-between items-center">
                 <div>
                     <p className="font-bold">{displayName} <span className="text-terminal-gray">({item.status})</span></p>
-                    <p className="text-terminal-red">BALANCE: ${('balance' in item ? item.balance : item.principal_balance).toLocaleString()}</p>
+                    <div className="text-terminal-red flex items-center">
+                        <span className="mr-1">BALANCE:</span>
+                        <CurrencyDisplay value={'balance' in item ? item.balance : item.principal_balance} isPrivacyActive={isPrivacyActive} format="full" width="auto" />
+                    </div>
                 </div>
                 <div className="flex gap-2">
                     <Button onClick={() => onEdit(item)} variant="secondary" className="!p-1"><PencilIcon className="h-4 w-4" /></Button>
@@ -522,7 +538,7 @@ const InvestmentForm: React.FC<{ itemToEdit: InvestmentItem | null, onSave: (ite
     );
 };
 
-const InvestmentList: React.FC<{ profile: FinancialProfile, manager: ProfileManager }> = ({ profile, manager }) => {
+const InvestmentList: React.FC<{ profile: FinancialProfile, manager: ProfileManager, isPrivacyActive: boolean }> = ({ profile, manager, isPrivacyActive }) => {
     const getInvestmentValue = (item: InvestmentItem): number => {
         switch (item.investment_type) {
             case 'stock':
@@ -544,7 +560,10 @@ const InvestmentList: React.FC<{ profile: FinancialProfile, manager: ProfileMana
          <div key={item.id} className="p-2 border border-terminal-gray flex justify-between items-center">
             <div>
                 <p className="font-bold">{item.name}</p>
-                <p className="text-terminal-green">VALUE: ${getInvestmentValue(item).toLocaleString()}</p>
+                <div className="text-terminal-green flex items-center">
+                    <span className="mr-1">VALUE:</span>
+                    <CurrencyDisplay value={getInvestmentValue(item)} isPrivacyActive={isPrivacyActive} format="full" width="auto" />
+                </div>
             </div>
             <div className="flex gap-2">
                 <Button onClick={() => onEdit(item)} variant="secondary" className="!p-1"><PencilIcon className="h-4 w-4" /></Button>

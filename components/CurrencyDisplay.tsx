@@ -24,8 +24,9 @@ interface CurrencyDisplayProps {
     value: number;
     isPrivacyActive: boolean;
     format?: 'full' | 'compact';
-    width?: 'full' | 'compact' | 'auto';
+    width?: 'full' | 'compact' | 'auto' | 'stretch';
     className?: string;
+    dollarSignPaddingClass?: string;
 }
 
 export const CurrencyDisplay: React.FC<CurrencyDisplayProps> = ({
@@ -34,6 +35,7 @@ export const CurrencyDisplay: React.FC<CurrencyDisplayProps> = ({
     format = 'full',
     width = 'full',
     className = '',
+    dollarSignPaddingClass = 'pr-1',
 }) => {
     const displayValue = format === 'full' ? formatFull(value) : formatCompact(value);
     
@@ -42,23 +44,46 @@ export const CurrencyDisplay: React.FC<CurrencyDisplayProps> = ({
 
     const compactDisplayString = `${showDollarSign ? '$' : ''}${displayValue}`;
     
-    // Set character width for alignment, allowing 'auto' for flexible width
-    const widthClass = width === 'full' ? 'w-[14ch]' : width === 'compact' ? 'w-[8ch]' : '';
-    const placeholderWidth = width === 'full' ? 15 : width === 'compact' ? 8 : 6;
-    const placeholder = '*'.padStart(placeholderWidth, '*');
+    const isStretch = width === 'stretch';
+    const displayStyle = isStretch ? 'flex' : 'inline-flex';
+
+    const widthClass = 
+        width === 'full' ? 'w-[14ch]' : 
+        width === 'compact' ? 'w-[8ch]' : 
+        isStretch ? 'w-full' : ''; // 'auto' has no class
+
+    const placeholderWidth = width === 'full' || width === 'stretch' ? 12 : width === 'compact' ? 7 : 5;
+    const placeholderValue = '*'.repeat(placeholderWidth);
+
+    const placeholderFull = (
+        <div className={`${displayStyle} tabular-nums ${widthClass}`}>
+            <span className={dollarSignPaddingClass}>$</span>
+            <span className="flex-1 text-right">{placeholderValue}</span>
+        </div>
+    );
+
+    const placeholderCompact = (
+        <div className={`text-right tabular-nums ${widthClass}`}>
+            <span>{`$${placeholderValue}`}</span>
+        </div>
+    );
+
+    const placeholder = format === 'full' ? placeholderFull : placeholderCompact;
+
+    const valueDisplay = format === 'full' ? (
+        <div className={`${displayStyle} tabular-nums ${widthClass}`}>
+            <span className={dollarSignPaddingClass}>{showDollarSign && '$'}</span>
+            <span className="flex-1 text-right">{displayValue}</span>
+        </div>
+    ) : (
+         <div className={`text-right tabular-nums ${widthClass}`}>
+            <span>{compactDisplayString}</span>
+        </div>
+    );
 
     return (
         <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder={placeholder} className={className}>
-            {format === 'full' ? (
-                <div className={`flex tabular-nums ${widthClass}`}>
-                    <span className="pr-1">{showDollarSign && '$'}</span>
-                    <span className="flex-1 text-right">{displayValue}</span>
-                </div>
-            ) : (
-                 <div className={`text-right tabular-nums ${widthClass}`}>
-                    <span>{compactDisplayString}</span>
-                </div>
-            )}
+            {valueDisplay}
         </PrivacyValue>
     );
 };

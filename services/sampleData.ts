@@ -1,5 +1,22 @@
 import { FinancialProfile } from '../types';
 
+export const BLANK_DATA: FinancialProfile = {
+  monthly_data: {},
+  cash: { on_hand: 0 },
+  income: { monthly_sources: [] },
+  expenses: { projected_monthly: [] },
+  debt: { items: [] },
+  investments: { items: [] },
+  physical_assets: [],
+  settings: {
+    annual_investment_growth_rate: 7.0,
+    annual_salary_increase_rate: 3.0,
+    debt_strategy: "none",
+    extra_debt_payment: 0.0,
+    use_surplus_for_debt: false
+  }
+};
+
 export const SAMPLE_DATA: FinancialProfile = {
   monthly_data: {
     "2024-07": {

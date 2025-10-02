@@ -1,3 +1,4 @@
+
 import React, { useState, ReactNode } from 'react';
 import { FinancialProfile, Cash, IncomeSource, ProjectedExpense, PhysicalAsset, DebtItem, InvestmentItem, Settings } from '../../types';
 import { useProfileManager } from '../../hooks/useProfileManager';
@@ -5,9 +6,9 @@ import Modal from './Modal';
 import { BanknotesIcon, CalendarDaysIcon, ChartPieIcon, CogIcon, GiftIcon, ScaleIcon, ClipboardDocumentListIcon, CurrencyDollarIcon } from '@heroicons/react/24/outline';
 import { FormComponents } from '../forms/FormComponents';
 
-// FIX: Corrected the `ProfileManager` type by adding `profileInfo` and `profiles` to the `Omit` clause.
+// FIX: Corrected the `ProfileManager` type by adding `profileInfo`, `profiles`, and `closeMonth` to the `Omit` clause.
 // This aligns the type with the object created using the rest operator in `App.tsx`, which excludes these properties.
-type ProfileManager = Omit<ReturnType<typeof useProfileManager>, 'profile' | 'profileInfo' | 'profiles' | 'setProfile'>;
+type ProfileManager = Omit<ReturnType<typeof useProfileManager>, 'profile' | 'profileInfo' | 'profiles' | 'setProfile' | 'closeMonth'>;
 
 interface EditDataModalProps {
     isOpen: boolean;
@@ -15,6 +16,7 @@ interface EditDataModalProps {
     profile: FinancialProfile;
     manager: ProfileManager;
     viewMonth: string;
+    isPrivacyActive: boolean;
 }
 
 const SECTIONS = {
@@ -40,7 +42,7 @@ const sectionIcons: { [key: string]: React.ElementType } = {
 };
 
 
-const EditDataModal: React.FC<EditDataModalProps> = ({ isOpen, onClose, profile, manager, viewMonth }) => {
+const EditDataModal: React.FC<EditDataModalProps> = ({ isOpen, onClose, profile, manager, viewMonth, isPrivacyActive }) => {
     const [activeSection, setActiveSection] = useState(SECTIONS.CASH);
     
     const renderContent = () => {
@@ -48,17 +50,17 @@ const EditDataModal: React.FC<EditDataModalProps> = ({ isOpen, onClose, profile,
             case SECTIONS.CASH:
                 return <FormComponents.CashForm profile={profile} manager={manager} onClose={onClose} />;
             case SECTIONS.INCOME:
-                return <FormComponents.IncomeList profile={profile} manager={manager} />;
+                return <FormComponents.IncomeList profile={profile} manager={manager} isPrivacyActive={isPrivacyActive} />;
             case SECTIONS.PROJECTED_EXPENSES:
-                return <FormComponents.ProjectedExpenseList profile={profile} manager={manager} />;
+                return <FormComponents.ProjectedExpenseList profile={profile} manager={manager} isPrivacyActive={isPrivacyActive} />;
             case SECTIONS.SPENDING_REPORT:
-                return <FormComponents.ActualExpenseList profile={profile} manager={manager} viewMonth={viewMonth} />;
+                return <FormComponents.ActualExpenseList profile={profile} manager={manager} viewMonth={viewMonth} isPrivacyActive={isPrivacyActive} />;
             case SECTIONS.DEBT:
-                return <FormComponents.DebtList profile={profile} manager={manager} />;
+                return <FormComponents.DebtList profile={profile} manager={manager} isPrivacyActive={isPrivacyActive} />;
             case SECTIONS.INVESTMENTS:
-                 return <FormComponents.InvestmentList profile={profile} manager={manager} />;
+                 return <FormComponents.InvestmentList profile={profile} manager={manager} isPrivacyActive={isPrivacyActive} />;
             case SECTIONS.PHYSICAL_ASSETS:
-                return <FormComponents.PhysicalAssetList profile={profile} manager={manager} />;
+                return <FormComponents.PhysicalAssetList profile={profile} manager={manager} isPrivacyActive={isPrivacyActive} />;
             case SECTIONS.SETTINGS:
                 return <FormComponents.SettingsForm profile={profile} manager={manager} onClose={onClose} />;
             default:

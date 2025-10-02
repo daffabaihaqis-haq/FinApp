@@ -21,6 +21,13 @@ export interface MonthlyData {
     actual_expenses: ActualExpense[];
     paid_statuses: Record<string, boolean>;
     is_closed: boolean;
+
+    // --- NEW SNAPSHOT FIELDS ---
+    // Record of all account balances at the end of this month
+    ending_balances?: Record<string, number>; // Maps item ID to its final balance
+
+    // Final cash-on-hand for this month
+    ending_cash_on_hand?: number;
 }
 
 export interface IncomeSource extends Identifiable {
@@ -185,6 +192,8 @@ export interface StoredProfile {
 export interface NetWorthItem {
     name: string;
     value: number;
+    isDataMissing?: boolean;
+    interest_rate?: number;
 }
 
 export interface NetWorthCategory {
@@ -199,4 +208,16 @@ export interface NetWorthSummary {
     net_worth: number;
     asset_categories: NetWorthCategory[];
     liability_categories: NetWorthCategory[];
+}
+
+export interface CashflowSummary {
+    total_income: number;
+    effective_projected_expenses: number;
+    net_cash_flow: number;
+    income_breakdown: IncomeSource[];
+    expense_breakdown: {
+        projected: { name: string; amount: number }[];
+        loans: { name: string; amount: number }[];
+        unplanned: number;
+    };
 }

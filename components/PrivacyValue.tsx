@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 interface PrivacyValueProps {
   children: React.ReactNode; // The formatted value
   isPrivacyActive: boolean;
-  placeholder?: string;
+  placeholder?: React.ReactNode;
   className?: string;
 }
 

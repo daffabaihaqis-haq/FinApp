@@ -1,21 +1,24 @@
+
+
 import React from 'react';
 import { FinancialProfile, DebtItem, ProjectedExpense } from '../types';
 import * as financialModel from '../services/financialModel';
 import Card from './Card';
 import { CurrencyDisplay } from './CurrencyDisplay';
+import PrivacyValue from './PrivacyValue';
 
 interface SpendingTableProps {
     profile: FinancialProfile;
     viewMonth: string;
     isPrivacyActive: boolean;
+    startingBalances: Record<string, number>;
 }
 
-const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth, isPrivacyActive }) => {
+const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth, isPrivacyActive, startingBalances }) => {
     const monthData = profile.monthly_data[viewMonth] || { actual_expenses: [], paid_statuses: {}, is_closed: false };
-    const startingBalances = financialModel.projectBalancesToMonth(profile, viewMonth);
 
-    // FIX: Provide a type argument to `reduce` to ensure `actualsByCategory` is correctly typed as `Record<string, number>`,
-    // which resolves downstream errors where `totalActual` was inferred as `unknown`.
+    // FIX: The return type of `reduce` is inferred from the initial value.
+    // Provide a generic type argument to `reduce` to ensure `actualsByCategory` is correctly typed as `Record<string, number>`.
     const actualsByCategory = monthData.actual_expenses.reduce<Record<string, number>>((acc, exp) => {
         acc[exp.category] = (acc[exp.category] || 0) + exp.amount;
         return acc;
@@ -23,13 +26,8 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth, isPri
     
     const debtsToShow = profile.debt.items.filter(item => item.status === 'open' || (financialModel.getIdentifier(item) in startingBalances && startingBalances[financialModel.getIdentifier(item)] > 0.01));
 
-    const allExpenseItems: (ProjectedExpense | DebtItem)[] = [...profile.expenses.projected_monthly, ...debtsToShow];
-
-    let totalProjected = 0;
-    const totalActual = Object.values(actualsByCategory).reduce((sum, amount) => sum + amount, 0);
-    let totalEffectiveRemaining = 0;
-
-    const tableRows = allExpenseItems.map(item => {
+    // Process items into a structured format first to avoid side-effects in mapping
+    const processItem = (item: ProjectedExpense | DebtItem) => {
         const identifier = financialModel.getIdentifier(item);
         let projectedAmount = financialModel.getProjectedPayment(item);
         
@@ -46,82 +44,109 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth, isPri
         const isPaidOverall = isPaidManually || isPaidAutomatically;
         const displayRemaining = isPaidManually ? 0.0 : remaining;
 
-        totalProjected += projectedAmount;
-        totalEffectiveRemaining += displayRemaining;
-        
-        const details = 'interest_rate' in item && item.interest_rate > 0 ? `(${item.interest_rate}% APR)` : '';
-        const remainingColor = displayRemaining < 0 ? 'text-terminal-red' : 'text-terminal-green';
+        return {
+            identifier,
+            projectedAmount,
+            actualSpent,
+            displayRemaining,
+            isPaidOverall
+        };
+    };
+
+    const projectedExpenseItems = profile.expenses.projected_monthly.map(processItem).filter((item): item is NonNullable<ReturnType<typeof processItem>> => item !== null);
+    const debtItems = debtsToShow.map(processItem).filter((item): item is NonNullable<ReturnType<typeof processItem>> => item !== null);
+
+    const totalActual = Object.values(actualsByCategory).reduce((sum, amount) => sum + amount, 0);
+    const totalProjected = [...projectedExpenseItems, ...debtItems].reduce((sum, item) => sum + item.projectedAmount, 0);
+    const totalEffectiveRemaining = [...projectedExpenseItems, ...debtItems].reduce((sum, item) => sum + item.displayRemaining, 0);
+
+    const renderRow = (item: NonNullable<ReturnType<typeof processItem>>) => {
+        const remainingColor = item.displayRemaining < 0 ? 'text-terminal-red' : 'text-terminal-green';
 
         return (
-            <tr key={identifier} className={`h-6 ${isPaidOverall ? 'text-terminal-gray' : 'text-terminal-light-gray'}`}>
-                <td className="px-2 align-middle text-left">{identifier} <span>{details}</span></td>
-                <td className="px-2 align-middle">
-                    <CurrencyDisplay value={projectedAmount} isPrivacyActive={isPrivacyActive} />
+            <tr key={item.identifier} className={`h-5 ${item.isPaidOverall ? 'text-terminal-dark-gray' : 'text-terminal-light-gray'}`}>
+                <td className="px-1 align-middle text-left border-r-2 border-dotted border-terminal-gray">
+                    {item.identifier} 
                 </td>
-                <td className="px-2 align-middle">
-                    <CurrencyDisplay value={actualSpent} isPrivacyActive={isPrivacyActive} />
+                <td className="pl-2 pr-2 align-middle border-r-2 border-dotted border-terminal-gray">
+                    <CurrencyDisplay value={item.projectedAmount} isPrivacyActive={isPrivacyActive} width="stretch" />
                 </td>
-                <td className="px-2 align-middle">
-                    <CurrencyDisplay value={displayRemaining} isPrivacyActive={isPrivacyActive} className={remainingColor} />
+                <td className="pl-2 pr-2 align-middle border-r-2 border-dotted border-terminal-gray">
+                    <CurrencyDisplay value={item.actualSpent} isPrivacyActive={isPrivacyActive} width="stretch" />
                 </td>
-                <td className="px-2 align-middle text-center">
-                  {isPaidOverall ? (
-                     <span className="text-terminal-green font-bold">[PAID]</span>
+                <td className="pl-2 pr-2 align-middle border-r-2 border-dotted border-terminal-gray">
+                    <CurrencyDisplay value={item.displayRemaining} isPrivacyActive={isPrivacyActive} className={remainingColor} width="stretch" />
+                </td>
+                <td className="px-1 align-middle text-center">
+                  {item.isPaidOverall ? (
+                     <span className="bg-terminal-green text-terminal-bg font-bold px-1">PAID</span>
                   ) : (
-                     <span className="text-terminal-red font-bold">[UNPAID]</span>
+                     <span className="bg-terminal-red text-terminal-bg font-bold px-1">UNPAID</span>
                   )}
                 </td>
             </tr>
         );
-    }).filter(Boolean);
-
+    };
+    
+    const projectedExpenseRows = projectedExpenseItems.map(renderRow);
+    const debtRows = debtItems.map(renderRow);
+    
+    const tableBody: React.ReactNode[] = [];
+    if (projectedExpenseRows.length > 0) {
+        tableBody.push(...projectedExpenseRows);
+    }
+    if (debtRows.length > 0) {
+        tableBody.push(...debtRows);
+    }
+    
     const unplannedTotal = actualsByCategory['Unplanned'] || 0;
     if (unplannedTotal > 0) {
-        tableRows.push(
-            <tr key="unplanned" className="h-6">
-                <td className="px-2 align-middle text-left">Unplanned Spending</td>
-                <td className="px-2 align-middle text-right text-terminal-gray">N/A</td>
-                <td className="px-2 align-middle">
-                    <CurrencyDisplay value={unplannedTotal} isPrivacyActive={isPrivacyActive} />
+        tableBody.push(
+            <tr key="unplanned" className="h-5">
+                <td className="px-1 align-middle text-left border-r-2 border-dotted border-terminal-gray">Unplanned Spending</td>
+                <td className="pl-2 pr-2 align-middle text-center text-terminal-gray border-r-2 border-dotted border-terminal-gray">N/A</td>
+                <td className="pl-2 pr-2 align-middle border-r-2 border-dotted border-terminal-gray">
+                    <CurrencyDisplay value={unplannedTotal} isPrivacyActive={isPrivacyActive} width="stretch" />
                 </td>
-                <td className="px-2 align-middle text-right text-terminal-gray">N/A</td>
-                <td className="px-2 align-middle text-center"></td>
+                <td className="pl-2 pr-2 align-middle text-center text-terminal-gray border-r-2 border-dotted border-terminal-gray">N/A</td>
+                <td className="px-1 align-middle text-center"></td>
             </tr>
         );
     }
     
     return (
         <Card title="Monthly_Expenses">
-            <div className="overflow-x-auto">
-                <table className="w-full">
+            <div className="overflow-x-auto -mx-2">
+                <table className="w-full text-[13px]">
                     <thead>
-                        <tr className="text-terminal-yellow h-6">
-                            <th className="px-2 align-middle text-left font-normal">ITEM/DETAILS</th>
-                            <th className="px-2 align-middle text-right font-normal">PROJECTED</th>
-                            <th className="px-2 align-middle text-right font-normal">ACTUAL</th>
-                            <th className="px-2 align-middle text-right font-normal">REMAINING</th>
-                            <th className="px-2 align-middle text-center font-normal">STATUS</th>
+                        <tr className="text-terminal-yellow h-5">
+                            <th className="px-1 align-middle text-left font-normal border-r-2 border-dotted border-terminal-gray">ITEM/DETAILS</th>
+                            <th className="px-1 align-middle text-center font-normal border-r-2 border-dotted border-terminal-gray">PROJECTED</th>
+                            <th className="px-1 align-middle text-center font-normal border-r-2 border-dotted border-terminal-gray">ACTUAL</th>
+                            <th className="px-1 align-middle text-center font-normal border-r-2 border-dotted border-terminal-gray">REMAINING</th>
+                            <th className="px-1 align-middle text-center font-normal">STATUS</th>
                         </tr>
-                        <tr><td colSpan={5} className="py-0"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
+                        <tr><td colSpan={5} className="py-0.5"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
                     </thead>
                     <tbody>
-                       {tableRows}
+                       {tableBody}
                     </tbody>
                     <tfoot>
-                        <tr><td colSpan={5} className="py-0"><div className="border-t-2 border-dashed border-terminal-gray"></div></td></tr>
-                        <tr className="font-bold text-terminal-cyan h-6">
-                           <td className="px-2 align-middle text-left">TOTALS</td>
-                           <td className="px-2 align-middle">
-                               <CurrencyDisplay value={totalProjected} isPrivacyActive={isPrivacyActive} />
+                        <tr className="bg-terminal-cyan text-terminal-bg font-bold h-5">
+                           <td className="px-1 align-middle text-left border-r-2 border-dotted border-terminal-gray">TOTALS</td>
+                           <td className="pl-2 pr-2 align-middle border-r-2 border-dotted border-terminal-gray">
+                               <CurrencyDisplay value={totalProjected} isPrivacyActive={isPrivacyActive} width="stretch" />
                            </td>
-                           <td className="px-2 align-middle">
-                               <CurrencyDisplay value={totalActual} isPrivacyActive={isPrivacyActive} />
+                           <td className="pl-2 pr-2 align-middle border-r-2 border-dotted border-terminal-gray">
+                               <CurrencyDisplay value={totalActual} isPrivacyActive={isPrivacyActive} width="stretch" />
                            </td>
-                           <td className="px-2 align-middle">
-                               <CurrencyDisplay value={totalEffectiveRemaining} isPrivacyActive={isPrivacyActive} />
+                           <td className="pl-2 pr-2 align-middle border-r-2 border-dotted border-terminal-gray">
+                               <CurrencyDisplay value={totalEffectiveRemaining} isPrivacyActive={isPrivacyActive} width="stretch" />
                            </td>
-                           <td className="px-2 align-middle text-center">
-                                {totalProjected > 0 ? `${((totalActual / totalProjected) * 100).toFixed(1)}%` : '0.0%'}
+                           <td className="px-1 align-middle text-center">
+                               <PrivacyValue isPrivacyActive={isPrivacyActive} placeholder="**.**%">
+                                   {totalProjected > 0 ? `${((totalActual / totalProjected) * 100).toFixed(1)}%` : '0.0%'}
+                               </PrivacyValue>
                            </td>
                         </tr>
                     </tfoot>
