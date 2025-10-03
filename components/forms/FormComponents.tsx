@@ -610,7 +610,10 @@ const SettingsForm: React.FC<{ profile: FinancialProfile, manager: ProfileManage
             <FormField label="EXTRA_DEBT_PAYMENT_PER_MONTH">
                 <Input type="number" name="extra_debt_payment" value={settings.extra_debt_payment} onChange={handleChange} />
             </FormField>
-            <Checkbox name="use_surplus_for_debt" label="Use entire monthly surplus for debt?" checked={settings.use_surplus_for_debt} onChange={handleChange} />
+            <div>
+                <Checkbox name="use_surplus_for_debt" label="Apply entire net monthly cashflow to debt?" checked={settings.use_surplus_for_debt} onChange={handleChange} />
+                <p className="text-xs text-terminal-gray mt-1 ml-6">When checked, your entire monthly cashflow after expenses will be used to pay down debt, pausing new investment contributions.</p>
+            </div>
             
             <div className="border-t-2 border-dashed border-terminal-gray pt-2 mt-2">
                 <h4 className="font-bold text-terminal-yellow">PROJECTION</h4>

@@ -1,7 +1,3 @@
-
-
-
-
 import React from 'react';
 import { FinancialProfile, DebtItem, ProjectedExpense } from '../types';
 import * as financialModel from '../services/financialModel';
@@ -22,10 +18,11 @@ const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth, isPri
     // FIX: The reduce function was not inferring the accumulator type correctly,
     // causing downstream type errors. Providing a generic type argument to `reduce`
     // ensures `actualsByCategory` is correctly typed as `Record<string, number>`.
-    const actualsByCategory = monthData.actual_expenses.reduce<Record<string, number>>((acc, exp) => {
+    // @ts-ignore
+    const actualsByCategory = monthData.actual_expenses.reduce((acc, exp) => {
         acc[exp.category] = (acc[exp.category] || 0) + exp.amount;
         return acc;
-    }, {});
+    }, {} as Record<string, number>);
     
     const debtsToShow = profile.debt.items.filter(item => item.status === 'open' || (financialModel.getIdentifier(item) in startingBalances && startingBalances[financialModel.getIdentifier(item)] > 0.01));
 

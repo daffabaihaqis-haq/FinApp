@@ -271,7 +271,7 @@ export function checkAndCloseDebts(profile: FinancialProfile): FinancialProfile 
 // FIX: Added missing function `runDebtSimulation`
 export function runDebtSimulation(profile: FinancialProfile, years: number, startMonth: string): number[] {
     let simProfile = JSON.parse(JSON.stringify(getProfileForMonthView(profile, startMonth)));
-    simProfile.settings = profile.settings; // Add this line to ensure current settings are used.
+    simProfile.settings = profile.settings; // Ensure current settings are used.
     const projection: number[] = [];
     const totalMonths = years * 12;
     const startDate = new Date(`${startMonth}-02`);
@@ -291,55 +291,68 @@ export function runDebtSimulation(profile: FinancialProfile, years: number, star
         // --- Calculate income ---
         let monthlyIncome = simProfile.income.monthly_sources.reduce((sum: number, s: IncomeSource) => sum + s.amount, 0);
 
-        // --- Calculate post-tax contributions and adjust income for pre-tax ---
-        let postTaxContributions = 0;
-        simProfile.investments.items.forEach((inv: any) => {
-            if (inv.monthly_contribution > 0) {
-                if (inv.investment_type === 'retirement' && inv.deducted_from_income) {
-                    // This is a pre-tax deduction, so it reduces the income pool directly.
-                    monthlyIncome -= inv.monthly_contribution;
-                } else {
-                    // This is a post-tax contribution that comes from our cashflow.
-                    postTaxContributions += inv.monthly_contribution;
-                }
+        // --- Adjust income for pre-tax contributions ---
+        simProfile.investments.items.forEach((inv: InvestmentItem) => {
+            if (inv.investment_type === 'retirement' && (inv as RetirementAccount).monthly_contribution > 0 && (inv as RetirementAccount).deducted_from_income) {
+                monthlyIncome -= (inv as RetirementAccount).monthly_contribution;
             }
-            // Employer contributions are not part of the user's cashflow and are correctly ignored here.
         });
 
         // --- Calculate baseline expenses ---
         const projectedExpenses = simProfile.expenses.projected_monthly.reduce((sum: number, e: ProjectedExpense) => sum + e.amount, 0);
-
-        // --- Debt Payments ---
-        let openDebts = simProfile.debt.items.filter((d: DebtItem) => d.status === 'open' && getBalance(d) > DEBT_BALANCE_THRESHOLD);
         
-        let totalDebtPayments = 0;
+        // --- Minimum Debt Payments ---
+        let openDebts = simProfile.debt.items.filter((d: DebtItem) => d.status === 'open' && getBalance(d) > DEBT_BALANCE_THRESHOLD);
+        let totalMinimumDebtPayments = 0;
         openDebts.forEach((debt: DebtItem) => {
             const payment = getProjectedPayment(debt);
             const balance = getBalance(debt);
             const actualPayment = Math.min(payment, balance);
             setBalance(debt, balance - actualPayment);
-            totalDebtPayments += actualPayment;
+            totalMinimumDebtPayments += actualPayment;
         });
 
-        // --- Surplus Calculation ---
-        // Surplus is now correctly calculated based on adjusted income minus all post-tax outflows.
-        let surplus = monthlyIncome - projectedExpenses - totalDebtPayments - postTaxContributions;
-        
-        // --- Debt Strategy ---
+        // --- Strategic Allocation ---
+        let surplus = 0;
         let extraPayment = simProfile.settings.extra_debt_payment;
-        if (simProfile.settings.use_surplus_for_debt && surplus > 0) {
-            extraPayment += surplus;
-            surplus = 0; // Surplus is now allocated to debt
+        let makeInvestmentContributions = true;
+        
+        if (simProfile.settings.use_surplus_for_debt) {
+            // AGGRESSIVE DEBT PAYDOWN: Apply all net cashflow to debt.
+            makeInvestmentContributions = false;
+            const netCashflow = monthlyIncome - projectedExpenses - totalMinimumDebtPayments;
+            if (netCashflow > 0) {
+                extraPayment += netCashflow;
+            } else {
+                // If expenses are higher than income, we generate a negative surplus (add to cash).
+                surplus = netCashflow;
+            }
+        } else {
+            // BALANCED GROWTH: Make scheduled contributions, then apply extra payment.
+            makeInvestmentContributions = true;
+            const totalPostTaxContributions = simProfile.investments.items.reduce((sum: number, inv: InvestmentItem) => {
+                if ('monthly_contribution' in inv && inv.monthly_contribution > 0 && !(inv.investment_type === 'retirement' && inv.deducted_from_income)) {
+                    return sum + inv.monthly_contribution;
+                }
+                return sum;
+            }, 0);
+            
+            const cashAfterOutflows = monthlyIncome - projectedExpenses - totalMinimumDebtPayments - totalPostTaxContributions;
+            surplus = cashAfterOutflows - extraPayment;
         }
 
-        if (extraPayment > 0 && openDebts.length > 0) {
+        // --- Apply Extra Debt Payments ---
+        if (extraPayment > 0) {
+            // Re-filter to apply extra payments to debts that just received minimums
+            let debtsForExtraPayment = simProfile.debt.items.filter((d: DebtItem) => d.status === 'open' && getBalance(d) > DEBT_BALANCE_THRESHOLD);
+
             if (simProfile.settings.debt_strategy === 'avalanche') {
-                openDebts.sort((a: any, b: any) => (b.interest_rate || 0) - (a.interest_rate || 0));
+                debtsForExtraPayment.sort((a: any, b: any) => (b.interest_rate || 0) - (a.interest_rate || 0));
             } else if (simProfile.settings.debt_strategy === 'snowball') {
-                openDebts.sort((a: DebtItem, b: DebtItem) => getBalance(a) - getBalance(b));
+                debtsForExtraPayment.sort((a: DebtItem, b: DebtItem) => getBalance(a) - getBalance(b));
             }
             
-            for (const debt of openDebts) {
+            for (const debt of debtsForExtraPayment) {
                 if (extraPayment <= 0) break;
                 const balance = getBalance(debt);
                 const payment = Math.min(extraPayment, balance);
@@ -358,19 +371,28 @@ export function runDebtSimulation(profile: FinancialProfile, years: number, star
         const monthlyGrowthRate = (simProfile.settings.annual_investment_growth_rate / 100) / 12;
         simProfile.investments.items.forEach((inv: InvestmentItem) => {
             if (inv.investment_type === 'stock' || inv.investment_type === 'retirement') {
-                inv.value *= (1 + monthlyGrowthRate);
+                (inv as Stock | RetirementAccount).value *= (1 + monthlyGrowthRate);
                 if (inv.investment_type === 'retirement') {
-                    inv.value += inv.monthly_contribution + inv.employer_contribution;
+                    if (makeInvestmentContributions) {
+                        (inv as RetirementAccount).value += (inv as RetirementAccount).monthly_contribution;
+                    }
+                    (inv as RetirementAccount).value += (inv as RetirementAccount).employer_contribution;
                 }
             } else if (inv.investment_type === 'savings') {
-                const monthlyApy = inv.apy / 100 / 12;
-                inv.balance *= (1 + monthlyApy);
-                inv.balance += inv.monthly_contribution;
+                const monthlyApy = (inv as SavingsAccount).apy / 100 / 12;
+                (inv as SavingsAccount).balance *= (1 + monthlyApy);
+                if (makeInvestmentContributions) {
+                    (inv as SavingsAccount).balance += (inv as SavingsAccount).monthly_contribution;
+                }
             }
         });
         
         // --- Adjust cash ---
         simProfile.cash.on_hand += surplus;
+        // If extra payment wasn't fully used (all debts paid off), add it back to cash.
+        if (extraPayment > 0) {
+            simProfile.cash.on_hand += extraPayment;
+        }
 
         // --- Record net worth ---
         const { netWorth } = calculateCurrentNetWorth(simProfile);
