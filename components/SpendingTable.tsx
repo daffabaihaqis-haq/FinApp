@@ -1,5 +1,7 @@
 
 
+
+
 import React from 'react';
 import { FinancialProfile, DebtItem, ProjectedExpense } from '../types';
 import * as financialModel from '../services/financialModel';
@@ -17,8 +19,9 @@ interface SpendingTableProps {
 const SpendingTable: React.FC<SpendingTableProps> = ({ profile, viewMonth, isPrivacyActive, startingBalances }) => {
     const monthData = profile.monthly_data[viewMonth] || { actual_expenses: [], paid_statuses: {}, is_closed: false };
 
-    // FIX: The return type of `reduce` is inferred from the initial value.
-    // Provide a generic type argument to `reduce` to ensure `actualsByCategory` is correctly typed as `Record<string, number>`.
+    // FIX: The reduce function was not inferring the accumulator type correctly,
+    // causing downstream type errors. Providing a generic type argument to `reduce`
+    // ensures `actualsByCategory` is correctly typed as `Record<string, number>`.
     const actualsByCategory = monthData.actual_expenses.reduce<Record<string, number>>((acc, exp) => {
         acc[exp.category] = (acc[exp.category] || 0) + exp.amount;
         return acc;

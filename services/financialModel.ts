@@ -271,6 +271,7 @@ export function checkAndCloseDebts(profile: FinancialProfile): FinancialProfile 
 // FIX: Added missing function `runDebtSimulation`
 export function runDebtSimulation(profile: FinancialProfile, years: number, startMonth: string): number[] {
     let simProfile = JSON.parse(JSON.stringify(getProfileForMonthView(profile, startMonth)));
+    simProfile.settings = profile.settings; // Add this line to ensure current settings are used.
     const projection: number[] = [];
     const totalMonths = years * 12;
     const startDate = new Date(`${startMonth}-02`);
@@ -290,18 +291,19 @@ export function runDebtSimulation(profile: FinancialProfile, years: number, star
         // --- Calculate income ---
         let monthlyIncome = simProfile.income.monthly_sources.reduce((sum: number, s: IncomeSource) => sum + s.amount, 0);
 
-        // --- Apply savings/investment contributions ---
-        let totalContributions = 0;
+        // --- Calculate post-tax contributions and adjust income for pre-tax ---
+        let postTaxContributions = 0;
         simProfile.investments.items.forEach((inv: any) => {
             if (inv.monthly_contribution > 0) {
                 if (inv.investment_type === 'retirement' && inv.deducted_from_income) {
+                    // This is a pre-tax deduction, so it reduces the income pool directly.
                     monthlyIncome -= inv.monthly_contribution;
+                } else {
+                    // This is a post-tax contribution that comes from our cashflow.
+                    postTaxContributions += inv.monthly_contribution;
                 }
-                totalContributions += inv.monthly_contribution;
             }
-            if (inv.investment_type === 'retirement' && inv.employer_contribution > 0) {
-                totalContributions += inv.employer_contribution;
-            }
+            // Employer contributions are not part of the user's cashflow and are correctly ignored here.
         });
 
         // --- Calculate baseline expenses ---
@@ -320,7 +322,8 @@ export function runDebtSimulation(profile: FinancialProfile, years: number, star
         });
 
         // --- Surplus Calculation ---
-        let surplus = monthlyIncome - projectedExpenses - totalDebtPayments - totalContributions;
+        // Surplus is now correctly calculated based on adjusted income minus all post-tax outflows.
+        let surplus = monthlyIncome - projectedExpenses - totalDebtPayments - postTaxContributions;
         
         // --- Debt Strategy ---
         let extraPayment = simProfile.settings.extra_debt_payment;

@@ -26,6 +26,10 @@ export const Select = (props: React.ComponentProps<'select'>) => (
     <select {...props} className={`w-full bg-terminal-bg border border-terminal-gray rounded-none px-2 py-1 text-terminal-green focus:ring-1 focus:ring-terminal-green focus:border-terminal-green ${props.className}`} />
 );
 
+export const Textarea = (props: React.ComponentProps<'textarea'>) => (
+    <textarea {...props} className={`w-full bg-terminal-bg border border-terminal-gray rounded-none px-2 py-1 text-terminal-green focus:ring-1 focus:ring-terminal-green focus:border-terminal-green ${props.className}`} />
+);
+
 export const Checkbox: React.FC<{ label: string; checked: boolean; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; name: string; }> = ({ label, ...props }) => (
     <label className="flex items-center space-x-2 text-terminal-light-gray">
         <Input {...props} type="checkbox" className="!w-4 !h-4" />

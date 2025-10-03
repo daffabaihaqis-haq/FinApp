@@ -1,8 +1,9 @@
+
 import React, { useState, useRef } from 'react';
 import { StoredProfile } from '../../types';
 import { useProfileManager } from '../../hooks/useProfileManager';
 import Modal from './Modal';
-import { Button, Input, FormField } from '../forms/FormComponents';
+import { Button, Input, FormField, Textarea } from '../forms/FormComponents';
 
 type ProfileManager = Pick<ReturnType<typeof useProfileManager>, 'switchProfile' | 'createNewProfile' | 'deleteProfile' | 'loadProfileFromFile'>;
 
@@ -16,6 +17,7 @@ interface ProfileManagerModalProps {
 
 const ProfileManagerModal: React.FC<ProfileManagerModalProps> = ({ isOpen, onClose, profiles, activeProfileId, manager }) => {
     const [newProfileName, setNewProfileName] = useState('');
+    const [pastedJson, setPastedJson] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleCreate = () => {
@@ -51,6 +53,16 @@ const ProfileManagerModal: React.FC<ProfileManagerModalProps> = ({ isOpen, onClo
         }
     };
 
+    const handleLoadFromText = async () => {
+        if (!pastedJson.trim()) return;
+        const result = await manager.loadProfileFromFile(pastedJson.trim(), 'Pasted Profile');
+        if (result.success) {
+            onClose();
+        } else {
+            alert(`Error loading profile from text: ${result.error || 'Unknown error'}`);
+        }
+    };
+
     return (
         <Modal isOpen={isOpen} onClose={onClose} title="Manage Profiles">
             <div className="flex flex-col md:flex-row gap-4 min-h-[40vh]">
@@ -71,6 +83,20 @@ const ProfileManagerModal: React.FC<ProfileManagerModalProps> = ({ isOpen, onClo
                         <input type="file" accept=".json" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
                         <Button onClick={() => fileInputRef.current?.click()} className="w-full" variant="secondary">
                             LOAD LEGACY .JSON FILE
+                        </Button>
+                    </div>
+                    <div>
+                        <h3 className="font-semibold text-terminal-light-gray mb-2 pb-1 border-b border-terminal-gray">LOAD LEGACY FROM TEXT</h3>
+                        <FormField label="PASTE_LEGACY_JSON_CONTENT">
+                            <Textarea
+                                rows={5}
+                                value={pastedJson}
+                                onChange={(e) => setPastedJson(e.target.value)}
+                                placeholder="Paste the contents of your legacy JSON file here..."
+                            />
+                        </FormField>
+                        <Button onClick={handleLoadFromText} disabled={!pastedJson.trim()} className="mt-2 w-full">
+                            LOAD FROM TEXT
                         </Button>
                     </div>
                 </aside>

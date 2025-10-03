@@ -1,3 +1,5 @@
+
+
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { FinancialProfile, StoredProfile, Cash, IncomeSource, ProjectedExpense, DebtItem, InvestmentItem, PhysicalAsset, Settings, ActualExpense } from '../types';
 import { BLANK_DATA, SAMPLE_DATA } from '../services/sampleData';
@@ -6,6 +8,49 @@ import { format } from 'date-fns';
 
 const PROFILES_KEY = 'finapp_profiles';
 const ACTIVE_PROFILE_ID_KEY = 'finapp_active_profile_id';
+
+/**
+ * Validates the structure of a FinancialProfile object.
+ * @param profile The object to validate.
+ * @returns True if the object conforms to the FinancialProfile structure.
+ */
+function isValidFinancialProfile(profile: any): profile is FinancialProfile {
+    if (typeof profile !== 'object' || profile === null) return false;
+
+    // Check top-level keys
+    const hasCash = typeof profile.cash === 'object' && profile.cash !== null && typeof profile.cash.on_hand === 'number';
+    const hasIncome = typeof profile.income === 'object' && profile.income !== null && Array.isArray(profile.income.monthly_sources);
+    const hasExpenses = typeof profile.expenses === 'object' && profile.expenses !== null && Array.isArray(profile.expenses.projected_monthly);
+    const hasDebt = typeof profile.debt === 'object' && profile.debt !== null && Array.isArray(profile.debt.items);
+    const hasInvestments = typeof profile.investments === 'object' && profile.investments !== null && Array.isArray(profile.investments.items);
+    const hasPhysicalAssets = Array.isArray(profile.physical_assets);
+    const hasMonthlyData = typeof profile.monthly_data === 'object' && profile.monthly_data !== null;
+    
+    // Check settings object
+    const hasSettings = typeof profile.settings === 'object' && profile.settings !== null &&
+        typeof profile.settings.annual_investment_growth_rate === 'number' &&
+        typeof profile.settings.annual_salary_increase_rate === 'number' &&
+        ['none', 'avalanche', 'snowball'].includes(profile.settings.debt_strategy) &&
+        typeof profile.settings.extra_debt_payment === 'number' &&
+        typeof profile.settings.use_surplus_for_debt === 'boolean';
+
+    return hasCash && hasIncome && hasExpenses && hasDebt && hasInvestments && hasPhysicalAssets && hasSettings && hasMonthlyData;
+}
+
+/**
+ * Validates the structure of a StoredProfile object.
+ * @param storedProfile The object to validate.
+ * @returns True if the object conforms to the StoredProfile structure.
+ */
+function isValidStoredProfile(storedProfile: any): storedProfile is StoredProfile {
+    if (typeof storedProfile !== 'object' || storedProfile === null) return false;
+
+    const hasId = typeof storedProfile.id === 'string';
+    const hasName = typeof storedProfile.name === 'string';
+    const hasProfile = isValidFinancialProfile(storedProfile.profile);
+
+    return hasId && hasName && hasProfile;
+}
 
 /**
  * Normalizes a sample profile's monthly data to the current real-world month.
@@ -49,6 +94,61 @@ const initializeProfileMonthlyData = (profileData: FinancialProfile): FinancialP
     return newProfile;
 };
 
+/**
+ * Migrates a legacy FinancialProfile JSON to the current schema.
+ * - Adds default `cash` and `settings` objects if missing.
+ * - Injects a unique `id` into every list item that lacks one.
+ * @param legacyData The raw, parsed object from a legacy JSON file.
+ * @returns A FinancialProfile object that conforms to the current schema.
+ */
+const migrateLegacyProfile = (legacyData: any): FinancialProfile => {
+    // Start with a blank slate and merge legacy data to ensure all top-level keys exist.
+    const migratedProfile: FinancialProfile = {
+        ...BLANK_DATA,
+        ...legacyData,
+        // Deep merge nested objects to be safe
+        cash: { ...BLANK_DATA.cash, ...legacyData.cash },
+        settings: { ...BLANK_DATA.settings, ...legacyData.settings },
+        income: { ...BLANK_DATA.income, ...legacyData.income },
+        expenses: { ...BLANK_DATA.expenses, ...legacyData.expenses },
+        debt: { ...BLANK_DATA.debt, ...legacyData.debt },
+        investments: { ...BLANK_DATA.investments, ...legacyData.investments },
+    };
+
+    const addId = <T extends {}>(item: T): T & { id: string } => ({ ...item, id: crypto.randomUUID() });
+
+    // Safely inject IDs into list items if they don't have one
+    const addIdIfNeeded = <T extends {}>(item: T): T & { id: string } => ('id' in item ? item as T & { id: string } : addId(item));
+
+    if (Array.isArray(migratedProfile.income.monthly_sources)) {
+        migratedProfile.income.monthly_sources = migratedProfile.income.monthly_sources.map(addIdIfNeeded);
+    }
+    if (Array.isArray(migratedProfile.expenses.projected_monthly)) {
+        migratedProfile.expenses.projected_monthly = migratedProfile.expenses.projected_monthly.map(addIdIfNeeded);
+    }
+    if (Array.isArray(migratedProfile.debt.items)) {
+        migratedProfile.debt.items = migratedProfile.debt.items.map(addIdIfNeeded);
+    }
+    if (Array.isArray(migratedProfile.investments.items)) {
+        migratedProfile.investments.items = migratedProfile.investments.items.map(addIdIfNeeded);
+    }
+    if (Array.isArray(migratedProfile.physical_assets)) {
+        migratedProfile.physical_assets = migratedProfile.physical_assets.map(addIdIfNeeded);
+    }
+
+    // Inject IDs for nested actual_expenses
+    if (migratedProfile.monthly_data) {
+        for (const monthKey in migratedProfile.monthly_data) {
+            const month = migratedProfile.monthly_data[monthKey];
+            if (month && Array.isArray(month.actual_expenses)) {
+                month.actual_expenses = month.actual_expenses.map(addIdIfNeeded);
+            }
+        }
+    }
+
+    return migratedProfile;
+};
+
 
 export const useProfileManager = () => {
     const [profiles, setProfiles] = useState<StoredProfile[]>([]);
@@ -56,33 +156,53 @@ export const useProfileManager = () => {
 
     useEffect(() => {
         let loadedProfiles: StoredProfile[] = [];
+        let invalidProfileCount = 0;
         try {
             const storedProfilesJSON = localStorage.getItem(PROFILES_KEY);
             if (storedProfilesJSON) {
-                loadedProfiles = JSON.parse(storedProfilesJSON);
-                
-                const currentMonthStr = format(new Date(), 'yyyy-MM');
-
-                // MIGRATION: Auto-close past months for existing profiles to fix state.
-                loadedProfiles = loadedProfiles.map(p => {
-                    let profile = p.profile;
-                    const monthsToClose = Object.keys(profile.monthly_data)
-                        .filter(m => !profile.monthly_data[m].is_closed && m < currentMonthStr)
-                        .sort();
-                    
-                    if (monthsToClose.length > 0) {
-                        console.log(`MIGRATING PROFILE: "${p.name}". Auto-closing past months:`, monthsToClose);
-                        for (const month of monthsToClose) {
-                            const result = financialModel.closeMonth(profile, month);
-                            profile = result.newProfile;
+                const parsedProfiles = JSON.parse(storedProfilesJSON);
+                if (Array.isArray(parsedProfiles)) {
+                    loadedProfiles = parsedProfiles.filter(p => {
+                        const isValid = isValidStoredProfile(p);
+                        if (!isValid) {
+                            invalidProfileCount++;
                         }
-                        return { ...p, profile };
-                    }
-                    return p;
-                });
+                        return isValid;
+                    });
+                }
             }
         } catch (error) {
-            console.error("Failed to parse or migrate profiles from localStorage", error);
+            console.error("Failed to parse or validate profiles from localStorage", error);
+            // On parsing error, loadedProfiles will be empty, leading to a default profile.
+        }
+
+        if (invalidProfileCount > 0) {
+            alert(`${invalidProfileCount} profile(s) could not be loaded due to invalid or corrupted data. They have been ignored.`);
+        }
+
+        try {
+            const currentMonthStr = format(new Date(), 'yyyy-MM');
+            // MIGRATION: Auto-close past months for existing profiles to fix state.
+            loadedProfiles = loadedProfiles.map(p => {
+                let profile = p.profile;
+                const monthsToClose = Object.keys(profile.monthly_data)
+                    .filter(m => !profile.monthly_data[m].is_closed && m < currentMonthStr)
+                    .sort();
+                
+                if (monthsToClose.length > 0) {
+                    console.log(`MIGRATING PROFILE: "${p.name}". Auto-closing past months:`, monthsToClose);
+                    for (const month of monthsToClose) {
+                        const result = financialModel.closeMonth(profile, month);
+                        profile = result.newProfile;
+                    }
+                    return { ...p, profile };
+                }
+                return p;
+            });
+        } catch (error) {
+            console.error("Failed to migrate profiles after validation", error);
+            // If migration fails on a valid profile, something is wrong with the migration logic.
+            // We will proceed with the un-migrated but valid profiles.
         }
 
         if (loadedProfiles.length === 0) {
@@ -279,16 +399,28 @@ export const useProfileManager = () => {
 
     const loadProfileFromFile = useCallback(async (jsonContent: string, fileName: string): Promise<{ success: boolean; error?: string }> => {
         try {
-            const loadedProfileData: FinancialProfile = JSON.parse(jsonContent);
-            if (!loadedProfileData.cash || !loadedProfileData.settings) {
-                throw new Error("Invalid profile file format.");
+            const loadedData = JSON.parse(jsonContent);
+            let profileToLoad: FinancialProfile;
+
+            // Robustly detect legacy format by checking for missing `settings` or missing `id` on list items.
+            const isLegacy = !loadedData.settings || (loadedData.debt?.items?.length > 0 && loadedData.debt.items[0].id === undefined);
+
+            if (isLegacy) {
+                console.log("Legacy profile format detected. Running migration...");
+                profileToLoad = migrateLegacyProfile(loadedData);
+            } else {
+                profileToLoad = loadedData;
+            }
+
+            if (!isValidFinancialProfile(profileToLoad)) {
+                throw new Error("Invalid or corrupted profile file format.");
             }
             
             const profileName = fileName.replace(/\.json$/i, '');
             const newProfile: StoredProfile = {
                 id: crypto.randomUUID(),
                 name: profileName,
-                profile: financialModel.checkAndCloseDebts(loadedProfileData)
+                profile: financialModel.checkAndCloseDebts(profileToLoad)
             };
             setProfiles(prev => [...prev, newProfile]);
             setActiveProfileId(newProfile.id);

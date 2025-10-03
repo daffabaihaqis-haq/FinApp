@@ -22,6 +22,7 @@ const App: React.FC = () => {
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
     const [isPrivacyActive, setIsPrivacyActive] = useState(true); // Default to on
+    const [monthToNavigate, setMonthToNavigate] = useState<string | null>(null);
 
     // Use a ref to hold the latest profile to prevent refresh loops
     const profileRef = useRef(profile);
@@ -75,10 +76,22 @@ const App: React.FC = () => {
     const handleCloseMonth = useCallback(() => {
         if (canCloseMonth && viewMonth) {
             if (window.confirm(`Are you sure you want to close ${viewMonth}? This will create a permanent record for the month and cannot be undone.`)) {
-                closeMonth(viewMonth);
+                const nextMonth = closeMonth(viewMonth);
+                if (nextMonth) {
+                    // Set the trigger state instead of navigating directly
+                    setMonthToNavigate(nextMonth);
+                }
             }
         }
-    }, [canCloseMonth, viewMonth, closeMonth]);
+    }, [canCloseMonth, viewMonth, closeMonth, setViewMonth]);
+
+    useEffect(() => {
+        if (monthToNavigate) {
+            setViewMonth(monthToNavigate);
+            // Reset the trigger after navigation
+            setMonthToNavigate(null);
+        }
+    }, [monthToNavigate]);
 
     const profileForView = useMemo(() => {
         if (!profile) return null;
