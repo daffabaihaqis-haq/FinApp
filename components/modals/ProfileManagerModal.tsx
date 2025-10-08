@@ -32,6 +32,24 @@ const ProfileManagerModal: React.FC<ProfileManagerModalProps> = ({ isOpen, onClo
             manager.deleteProfile(id);
         }
     };
+
+    const handleDownload = (profileToDownload: StoredProfile) => {
+        // The content of the file is the FinancialProfile object, pretty-printed.
+        const content = JSON.stringify(profileToDownload.profile, null, 2);
+        const blob = new Blob([content], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        // Create a user-friendly filename.
+        link.download = `${profileToDownload.name.replace(/\s/g, '_')}.json`;
+        
+        document.body.appendChild(link);
+        link.click();
+        
+        // Clean up the temporary URL and link.
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    };
     
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -82,17 +100,17 @@ const ProfileManagerModal: React.FC<ProfileManagerModalProps> = ({ isOpen, onClo
                         <h3 className="font-semibold text-terminal-light-gray mb-2 pb-1 border-b border-terminal-gray">LOAD FROM FILE</h3>
                         <input type="file" accept=".json" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
                         <Button onClick={() => fileInputRef.current?.click()} className="w-full" variant="secondary">
-                            LOAD LEGACY .JSON FILE
+                            LOAD .JSON FILE
                         </Button>
                     </div>
                     <div>
-                        <h3 className="font-semibold text-terminal-light-gray mb-2 pb-1 border-b border-terminal-gray">LOAD LEGACY FROM TEXT</h3>
-                        <FormField label="PASTE_LEGACY_JSON_CONTENT">
+                        <h3 className="font-semibold text-terminal-light-gray mb-2 pb-1 border-b border-terminal-gray">LOAD FROM TEXT</h3>
+                        <FormField label="PASTE_JSON_CONTENT">
                             <Textarea
                                 rows={5}
                                 value={pastedJson}
                                 onChange={(e) => setPastedJson(e.target.value)}
-                                placeholder="Paste the contents of your legacy JSON file here..."
+                                placeholder="Paste the contents of your JSON file here..."
                             />
                         </FormField>
                         <Button onClick={handleLoadFromText} disabled={!pastedJson.trim()} className="mt-2 w-full">
@@ -113,6 +131,9 @@ const ProfileManagerModal: React.FC<ProfileManagerModalProps> = ({ isOpen, onClo
                                 <div className="flex gap-2">
                                     <Button onClick={() => manager.switchProfile(p.id)} disabled={p.id === activeProfileId} variant="secondary">
                                         SWITCH TO
+                                    </Button>
+                                    <Button onClick={() => handleDownload(p)} variant="secondary">
+                                        DOWNLOAD
                                     </Button>
                                     <Button onClick={() => handleDelete(p.id, p.name)} variant="danger" disabled={profiles.length <= 1}>
                                         DELETE
