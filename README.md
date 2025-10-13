@@ -7,8 +7,6 @@ INITIALIZING FINANCIAL CORE...
 READY.
 ```
 
-**[INSERT EPIC SCREENSHOT OR GIF OF THE APP IN ACTION HERE]**
-
 Dial back to the golden age of computing with **FinApp**, a retro terminal-themed personal finance dashboard. This isn't your typical boring spreadsheet. FinApp is a powerful, privacy-first, client-side command center for your entire financial life, built with modern web technologies.
 
 No servers. No tracking. No ads. Just your data, on your machine, with a slick, nostalgic interface.
